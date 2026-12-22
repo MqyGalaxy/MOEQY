@@ -73,9 +73,9 @@ index:
     more:
       text: "MOEQY will learn more knowledge!"
   window:
-    text: "Privacy Policy updated (July 8, 2025)."
-    link: " Click here"
-    end: " to view."
+    text: "We updated our Privacy Policy on July 8, 2025."
+    link: "Read the Privacy Policy"
+    href: "/en/privacy/"
 
   news: News
 
@@ -162,7 +162,7 @@ ui:
   Pause PICK UP rotation: Pause PICK UP rotation
   View the event: View the event
   Read more: Read more
-  Privacy update: Privacy update
+  Home notice: Home notice
   Dismiss notice: Dismiss notice
   Close introduction: Close introduction
   View details: View details
@@ -207,6 +207,8 @@ ui:
   NetEase Music: NetEase Music
   Skip to content: Skip to content
   Open menu: Open menu
+  Choose language: Choose language
+  Current language: Current language
   Close menu: Close menu
   Main navigation: Main navigation
   On the paper of memories,: On the paper of memories,

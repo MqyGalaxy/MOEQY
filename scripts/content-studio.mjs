@@ -29,7 +29,7 @@ export function createStudioServer(root, port=4322) {
         let size=0;const chunks=[];
         for await(const chunk of req){size+=chunk.length;if(size>16_000_000)fail('请求超过大小限制',413);chunks.push(chunk);}
         const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        const handlers={ '/api/post':store.savePost,'/api/work':store.saveWork,'/api/dictionary':store.saveDictionary,'/api/locale':store.addLocale,'/api/upload':store.upload,'/api/article-relations':store.saveRelations };
+        const handlers={ '/api/post':store.savePost,'/api/work':store.saveWork,'/api/notice':store.saveNotice,'/api/dictionary':store.saveDictionary,'/api/locale':store.addLocale,'/api/upload':store.upload,'/api/article-relations':store.saveRelations };
         if(url.pathname==='/api/preview') {
           if(typeof input.body!=='string' || input.body.length>1_000_000)fail('正文过长');
           // Rendered in a sandboxed iframe with scripts/forms/navigation disabled.
@@ -41,7 +41,9 @@ export function createStudioServer(root, port=4322) {
       }
       if(req.method!=='GET')fail('请求方法不支持',405);
       let file;
-      if(url.pathname.startsWith('/asset/')) {
+      if(url.pathname==='/home-notice.css') {
+        file=store.safe('src/styles/home-notice.css');
+      } else if(url.pathname.startsWith('/asset/')) {
         const relative=decodeURIComponent(url.pathname.slice(7));
         if(!/\.(png|jpe?g|gif|webp|svg)$/i.test(relative))fail('仅提供图片素材',404);
         file=store.safe(`public/${relative}`);

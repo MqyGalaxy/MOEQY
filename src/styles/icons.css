@@ -16,7 +16,6 @@
 .ui-arrow-down { rotate: -90deg; }
 .ui-diagonal-down { rotate: 90deg; }
 .pill-button > .ui-icon { font-size: 20px; }
-.notice-mark { border: 0; font-style: normal; font-size: 22px; }
 .faq-panel summary > .faq-expand, .faq-panel summary > .faq-collapse { margin-left: auto; flex-shrink: 0; }
 .faq-panel summary .ui-icon { color: var(--pink); font-size: 20px; }
 .faq-panel summary .faq-collapse, .faq-panel details[open] summary .faq-expand { display: none; }
@@ -25,4 +24,3 @@
 [data-work-play-icon][data-paused="true"] .work-pause-icon,
 [data-work-play-icon]:not([data-paused="true"]) .work-resume-icon { display: none; }
 .work-pause-icon, .work-resume-icon { display: inline-flex; }
-@media (max-width:600px) { .notice-mark { font-size: 18px; } }

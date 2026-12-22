@@ -25,10 +25,11 @@ function langName(code){return state.locales.find(l=>l.code===code)?.label || co
 function setSection(){
   relationView?.destroy();relationView=null;postLocale=null;
   for(const button of document.querySelectorAll('[data-section]')) {if(button.dataset.section===section)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
-  $('#page-title').textContent={posts:'文章',works:'作品',languages:'语言与翻译',relations:'文章关系'}[section];
-  $('#eyebrow').textContent={posts:'STORIES & NOTES',works:'MADE WITH LOVE',languages:'WORDS WITHOUT BORDERS',relations:'CONNECTED STORIES'}[section];
-  $('#create').textContent={posts:'新增文章',works:'新增作品',languages:'准备新语言',relations:''}[section];
+  $('#page-title').textContent={posts:'文章',works:'作品',notice:'首页通知',languages:'语言与翻译',relations:'文章关系'}[section];
+  $('#eyebrow').textContent={posts:'STORIES & NOTES',works:'MADE WITH LOVE',notice:'HOME NOTICE',languages:'WORDS WITHOUT BORDERS',relations:'CONNECTED STORIES'}[section];
+  $('#create').textContent={posts:'新增文章',works:'新增作品',languages:'准备新语言'}[section] || '';
   selected=null;draft=null;dirty=false;$('#search').value='';
+  if(section==='notice')return select('zh-CN');
   $('#editor').innerHTML='<div class="welcome"><h2>让创作慢慢生长</h2><p>选择左侧内容开始编辑。所有修改只保存到本地项目。</p></div>';renderList();
 }
 function renderList(){
@@ -36,7 +37,10 @@ function renderList(){
   const landing=section==='posts' && !postLocale;
   $('.workspace').hidden=landing;$('.workspace').classList.toggle('is-relations',section==='relations');
   $('#article-language-menu').hidden=!landing;$('#article-language-bar').hidden=section!=='posts' || !postLocale;
-  $('#create').hidden=landing || section==='relations';
+  $('#create').hidden=landing || section==='relations' || section==='notice';
+  $('.workspace').classList.toggle('is-notice',section==='notice');
+  $('.library').hidden=section==='notice';
+  if(section==='notice')return;
   if(landing){renderLanguageMenu();return;}
   if(section==='posts')$('#article-language-name').textContent=`${langName(postLocale)} · ${state.posts.filter(p=>postLanguage(p)===postLocale).length} 篇文章 · 最新发布在前`;
   const query=$('#search').value.toLocaleLowerCase();
@@ -61,6 +65,14 @@ function select(id){
     return;
   }
   selected=id;isNew=false;dirty=false;
+  if(section==='notice'){
+    draft={...state.notice,content:{}};
+    for(const {code} of state.locales.filter(l=>l.status==='live')){
+      const entries=state.dictionaries[code].filter(e=>e.path.length===3 && e.path[0]==='index' && e.path[1]==='window');
+      draft.content[code]=Object.fromEntries(entries.map(e=>[e.path[2],e.value]));
+    }
+    renderList();renderNotice();return;
+  }
   if(section==='posts'){postLocale=postLanguage(state.posts.find(p=>p.slug===id));$('#search').value='';}
   draft=section==='posts'?copy(state.posts.find(p=>p.slug===id)):section==='works'?copy(state.works.find(w=>w.id===id)):{locale:id,entries:copy(state.dictionaries[id] || [])};
   workLocale='zh-CN';renderList();renderEditor();
@@ -103,6 +115,12 @@ function renderEditor(){
 function collect(){
   if(!draft || section==='languages')return;
   const form=$('#content-form'),value=name=>form.elements.namedItem(name)?.value || '',checked=name=>form.elements.namedItem(name)?.checked || false;
+  if(section==='notice'){
+    draft.enabled=checked('enabled');
+    draft.style=value('style');
+    draft.content[selected]={text:value('text'),link:value('link').trim(),href:value('href').trim()};
+    return;
+  }
   if(section==='posts'){
     if(isNew)draft.slug=value('slug').trim();
     const m=draft.meta;m.title=value('title');m.date=value('date');m.categories=[value('category')].filter(Boolean);
@@ -121,11 +139,57 @@ async function save(event){
   event.preventDefault();if(busy)return;collect();busy=true;
   const button=event.currentTarget.querySelector('button[type=submit]');button.disabled=true;studioStatus('正在检查并保存…');
   try{
-    const key=section==='posts'?draft.slug:section==='works'?draft.id:draft.locale;
+    const key=section==='posts'?draft.slug:section==='works'?draft.id:section==='notice'?selected:draft.locale;
     const payload=section==='posts'?{...draft,isNew}:section==='works'?{work:{...draft,bodies:undefined},bodies:draft.bodies,isNew}:draft;
-    const result=await api({posts:'post',works:'work',languages:'dictionary'}[section],{...payload,revision:state.revision});
+    const result=await api({posts:'post',works:'work',notice:'notice',languages:'dictionary'}[section],{...payload,revision:state.revision});
     dirty=false;await load();select(key);studioStatus(result.backup?`已保存。备份：${result.backup}`:'内容没有变化，无需写入。');
   }catch(error){studioStatus(error.message,true);}finally{busy=false;button.disabled=false;}
+}
+function renderNotice(){
+  const styles=[
+    ['bar','底部通栏','固定在窗口底部，铺满整行'],
+    ['pill','悬浮胶囊','底部居中，宽度随短消息变化'],
+    ['note','左上便签','贴在主视觉上，随首页滚动离开']
+  ];
+  const current=draft.content[selected];
+  const icon=(file,id)=>`<svg class="ui-icon" aria-hidden="true" viewBox="0 0 ${file==='library'?'1024 1024':'24 24'}"><use href="/asset/img/icon/${file}.svg#icon-${id}"></use></svg>`;
+  $('#editor').innerHTML=`<form id="content-form">
+    <div class="checks">${checkbox('enabled','在所有语言的首页显示通知',draft.enabled)}</div>
+    <fieldset class="notice-styles"><legend>显示样式</legend>
+      ${styles.map(([id,title,hint])=>`<label><input type="radio" name="style" value="${id}" ${draft.style===id?'checked':''}><b>${title}</b><small>${hint}</small></label>`).join('')}
+    </fieldset>
+    <div class="locale-tabs" aria-label="通知语言">${Object.keys(draft.content).map(code=>`<button type="button" data-notice-locale="${escapeHtml(code)}" aria-pressed="${selected===code}">${escapeHtml(langName(code))}</button>`).join('')}</div>
+    <div class="form-grid">
+      <div class="full">${area('text','通知正文',current.text,'rows="2"')}</div>
+      ${input('link','链接文字（可选）',current.link)}${input('href','链接地址（可选）',current.href,'placeholder="/privacy/ 或 https://…"')}
+    </div>
+    <p class="editor-note">各语言分别填写正文和链接，切换语言会保留输入。只显示文字时，请清空两个链接字段。保存会同步更新语言字典。</p>
+    <div class="notice-preview" aria-label="通知预览">
+      <span class="preview-label"></span>
+      <div class="privacy-notice" aria-hidden="true">
+        <span class="notice-stamp">${icon('library','youxiang')}<b>NOTICE</b></span>
+        <p class="notice-message"><span></span><a><span></span>${icon('extensions','arrow-up-right')}</a></p>
+        <span data-dismiss-notice>${icon('library','close')}</span>
+      </div>
+    </div>${saveBar()}</form>`;
+  const form=$('#content-form');
+  const draw=()=>{
+    const copy=draft.content[selected];
+    $('.preview-label').textContent=draft.enabled?'样式预览':'样式预览 · 首页已隐藏';
+    $('.notice-preview .privacy-notice').dataset.noticeStyle=draft.style;
+    $('.notice-message > span').textContent=copy.text;
+    $('.notice-message a').hidden=!copy.link;
+    $('.notice-message a span').textContent=copy.link;
+  };
+  const edit=()=>{collect();markDirty();draw();};
+  form.addEventListener('input',edit);
+  form.addEventListener('change',edit);
+  form.addEventListener('submit',save);
+  form.querySelectorAll('[data-notice-locale]').forEach(button=>button.addEventListener('click',()=>{
+    collect();selected=button.dataset.noticeLocale;renderNotice();
+    if(dirty)markDirty();
+  }));
+  draw();
 }
 function renderDictionary(){
   const base=state.dictionaries['zh-CN'] || [],byKey=new Map(draft.entries.map(e=>[JSON.stringify(e.path),e]));
@@ -209,6 +273,8 @@ $('#translation-form').addEventListener('submit',event=>{
   isNew=true;dirty=true;renderList();renderEditor();markDirty();
 });
 
-load().catch(error=>studioStatus(`无法连接工作台：${error.message}`,true));
+load().then(()=>{
+  if(location.hash==='#notice'){section='notice';setSection();}
+}).catch(error=>studioStatus(`无法连接工作台：${error.message}`,true));
 
 export {};

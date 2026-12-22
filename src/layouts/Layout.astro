@@ -1,5 +1,7 @@
 ---
 import Icon from '../components/Icon.astro';
+import LanguageDialog from '../components/LanguageDialog.astro';
+import HomeNotice from '../components/HomeNotice.astro';
 import EmailLink from '../components/EmailLink.astro';
 import { contactHref } from '../lib/contact';
 import { protectContactText } from '../lib/contact-html';
@@ -20,6 +22,10 @@ const currentPath = title === '404 Not Found' ? `${prefix(lang)}/404.html` : Ast
 const route = currentPath.replace(/^\/(en|ja|zh-CN)(?=\/)/, '').replace(/^\/+|\/+$/g, '');
 const languageNames = { 'zh-CN': '简体中文', en: 'English', ja: '日本語' };
 const languageLinks = liveLanguages.map(code => ({ code, label: languageNames[code], href: code === lang ? currentPath : link(code, alternateSlug(route, code)) }));
+const languageIndex = liveLanguages.indexOf(lang);
+const headerLanguageLabel = (code: Lang) => code === 'en' ? 'Language' : ui(code, 'Choose language', '选择语言');
+// Repeat the first prompt at the end so the rotating strip loops without a jump.
+const languageStrip = [...liveLanguages.slice(languageIndex), ...liveLanguages.slice(0, languageIndex + 1)];
 const article = posts.find(post => post.slug === route);
 // Archive fallbacks are navigation targets, not equivalent article translations.
 const equivalents = languageLinks.filter(item => item.code === lang || alternateSlug(route, item.code) !== 'archives' || (!article && route === 'archives'));
@@ -47,7 +53,15 @@ const social = [ ['github', 'GitHub', 'https://github.com/MqyGalaxy'], ['mail', 
     <header class="site-header">
       <a class="brand" href={link(lang)} aria-label="MOEQY — Paint the fragments of dreams"><img class="brand-color" src="/images/moeqy-logo.svg" alt="" width="1020" height="326" /><img class="brand-white" src="/images/moeqy-fff-logo.svg" alt="" width="1020" height="326" /></a>
       <div class="header-note" data-original-font="body">A LITTLE WORLD OF<br /><b>CREATIVITY & DREAMS</b></div>
-      <details class="header-language header-language-picker"><summary aria-label={lang === 'ja' ? '言語を選ぶ' : isEn ? 'Choose language' : '选择语言'}>{lang === 'zh-CN' ? '中文' : lang === 'ja' ? 'JA' : 'EN'} <Icon name="expand" /></summary><div class="header-language-options">{languageLinks.map(item => <a href={item.href} lang={item.code} hreflang={item.code} aria-current={item.code === lang ? 'true' : undefined}>{item.label}</a>)}</div></details>
+      <details class="header-language header-language-picker">
+        <summary aria-label={headerLanguageLabel(lang)}>
+          <Icon name="language" />
+          <span class="language-cycle" aria-hidden="true">
+            {languageStrip.map(code => <span lang={code}>{headerLanguageLabel(code)}</span>)}
+          </span>
+        </summary>
+        <div class="header-language-options">{languageLinks.map(item => <a href={item.href} lang={item.code} hreflang={item.code} aria-current={item.code === lang ? 'true' : undefined}>{item.label}</a>)}</div>
+      </details>
       <span class="menu-slot"><button class="menu-toggle" aria-expanded="false" aria-controls="site-menu" aria-label={ui(lang, 'Open menu', '打开菜单')} data-open-label={ui(lang, 'Open menu', '打开菜单')} data-close-label={ui(lang, 'Close menu', '关闭菜单')}><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button></span>
     </header>
     <nav class="side-nav" aria-label={ui(lang, 'Main navigation', '主导航')}>
@@ -62,6 +76,8 @@ const social = [ ['github', 'GitHub', 'https://github.com/MqyGalaxy'], ['mail', 
         <div class="social-links">{social.map(([icon, name, href]) => icon === 'mail' ? <EmailLink lang={lang}><Icon name="mail" /></EmailLink> : <a href={href} target="_blank" rel="noopener noreferrer" aria-label={name}><Icon name={icon} /></a>)}</div>
       </div>
     </dialog>
+    <LanguageDialog lang={lang} languages={languageLinks} />
+    {home && <HomeNotice lang={lang} />}
     <main id="main"><slot /></main>
     <footer class="site-footer">
       <div class="footer-top">

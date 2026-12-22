@@ -86,8 +86,6 @@ body { font-weight: 500; }
   .is-about .character-backdrop { width: min(102%,1050px); left: 50%; translate: -50% 0; }
 }
 .about-section { background: white; }
-.privacy-notice { width: min(410px,calc(100% - 32px)); padding: 13px 12px 13px 16px; }
-.privacy-notice p { font-size: 12px; }
 
 /* Native modal navigation keeps focus inside its top layer. */
 .menu-dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(580px,100%); height: 100dvh; max-height: 100dvh; padding: 80px 48px 40px; border: 0; border-radius: 40px 0 0 40px; background: radial-gradient(#f2d7e6 1px,transparent 1px) 0 0/16px 16px,white; overflow-y: auto; }
@@ -164,8 +162,6 @@ body { font-weight: 500; }
   .menu-dialog-inner>a b { font-size: 35px; }
   .menu-dialog-inner>a small { font-size: 12px; }
   .menu-extras { font-size: 13px; gap: 16px; }
-  .privacy-notice { left: 12px; bottom: 12px; width: calc(100% - 76px); max-width: 330px; padding: 10px 9px 10px 12px; }
-  .privacy-notice p { font-size: 11px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .menu-dialog[open]{ animation: none; }

@@ -53,8 +53,8 @@ index:
       text: MOEQYは、これからもさまざまなことを学んでいきます！
   window:
     text: プライバシーポリシーを2025年7月8日に更新しました。
-    link: 最新の内容
-    end: をご確認ください。
+    link: プライバシーポリシーを見る
+    href: /ja/privacy/
   news: お知らせ
   products: 作品一覧
   works:
@@ -125,7 +125,7 @@ ui:
   Pause PICK UP rotation: PICK UPの切り替えを停止
   View the event: 企画の詳細を見る
   Read more: もっと読む
-  Privacy update: プライバシーポリシー更新のお知らせ
+  Home notice: ホームのお知らせ
   Dismiss notice: お知らせを閉じる
   Close introduction: 紹介を閉じる
   View details: 詳細を見る
@@ -170,6 +170,8 @@ ui:
   NetEase Music: NetEase Music
   Skip to content: 本文へスキップ
   Open menu: メニューを開く
+  Choose language: 言語を選ぶ
+  Current language: 選択中
   Close menu: メニューを閉じる
   Main navigation: メインメニュー
   On the paper of memories,: 思い出の白い紙に、

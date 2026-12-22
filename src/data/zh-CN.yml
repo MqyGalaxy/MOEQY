@@ -63,9 +63,9 @@ index:
     more:
       text: "萌趣还会学习更多的知识！"
   window:
-    text: "萌趣MOEQY 的《隐私协议》已经于2025年7月8日更新。详情请查看最新的 "
-    link: "隐私协议"
-    end: "。"
+    text: "萌趣 MOEQY 于 2025 年 7 月 8 日更新了《隐私协议》。"
+    link: "查看隐私协议"
+    href: "/privacy/"
 
   news: 新闻动态
 
@@ -147,7 +147,7 @@ ui:
   Pause PICK UP rotation: 暂停 PICK UP 轮播
   View the event: 查看活动详情
   Read more: 活动介绍
-  Privacy update: 隐私协议更新通知
+  Home notice: 首页通知
   Dismiss notice: 关闭通知
   Close introduction: 关闭活动介绍
   View details: 查看详情
@@ -192,6 +192,8 @@ ui:
   NetEase Music: 网易云音乐
   Skip to content: 跳转到正文
   Open menu: 打开菜单
+  Choose language: 选择语言
+  Current language: 当前语言
   Close menu: 关闭菜单
   Main navigation: 主导航
   On the paper of memories,: 在回忆的白纸上，

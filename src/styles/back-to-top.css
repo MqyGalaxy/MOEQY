@@ -5,7 +5,7 @@
   --back-top-lift: 0px;
   position: fixed;
   right: calc(var(--rail) + 22px);
-  bottom: calc(var(--back-top-gap) + var(--back-top-lift));
+  bottom: calc(var(--back-top-gap) + var(--back-top-lift) + var(--notice-space, 0px));
   width: var(--back-top-size);
   height: var(--back-top-size);
   aspect-ratio: 1;

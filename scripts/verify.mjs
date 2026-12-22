@@ -29,6 +29,13 @@ for(const file of pages){
   assert.equal($('main').length,1,`Main landmark: ${file}`);
   assert.equal($('h1').length,1,`Page title: ${file}`);
   assert.ok($('html').attr('lang'),`Document language: ${file}`);
+  const languageChoices=$('#language-dialog .language-choices a');
+  assert.equal(languageChoices.length,3,`All languages in dialog: ${file}`);
+  assert.equal(languageChoices.filter('[aria-current]').attr('hreflang'),$('html').attr('lang'),`Current language: ${file}`);
+  languageChoices.each((_,choice)=>{
+    const code=$(choice).attr('hreflang');
+    assert.equal($(choice).attr('href'),$(`.header-language a[lang="${code}"]`).attr('href'),`Language destination: ${file}`);
+  });
   // Every UI icon must have explicit geometry and a real local SVG target.
   // This catches new font placeholders and missing sprite symbols at build time.
   $('.ui-icon').each((_, el) => {
@@ -151,6 +158,7 @@ for(const prefix of ['', 'en/']){
   assert.equal(home('#pickup .pickup-meta time').attr('datetime'),'2024-02-10');
   assert.equal(home('#pickup video source').attr('src'),'/img/MyBlog2024.webm');
   assert.equal(home('.pickup-scroll').attr('href'),'#introduction');
+  assert.equal(home('.pickup-scroll .ui-icon use').attr('href'),'/img/icon/extensions.svg#icon-scroll-down');
   assert.equal(home('.brand-white').attr('src'),'/images/moeqy-fff-logo.svg');
   assert.equal(home('.brand-white').attr('width'),home('.brand-color').attr('width'));
   assert.equal(home('.brand-white').attr('height'),home('.brand-color').attr('height'));

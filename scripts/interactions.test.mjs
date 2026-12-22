@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
+import { parse } from 'yaml';
 import { Window } from 'happy-dom';
 const code=ts.transpileModule(fs.readFileSync('src/scripts/site.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 function setup(file='dist/index.html', reducedMotion=false){
@@ -28,6 +29,37 @@ test('Three-language picker retains native links, closes outside and restores su
     assert.equal(d.querySelector('#site-menu').open,true);
     if(lang==='ja/')assert.equal(toggle.getAttribute('aria-label'),'メニューを閉じる');
     toggle.click();assert.equal(d.querySelector('#site-menu').open,false);
+    w.happyDOM.abort();
+  }
+});
+test('Both language triggers open one dialog, while the header cycles from the actual locale and the footer stays fixed',()=>{
+  for(const prefix of ['', 'en/', 'ja/']) {
+    const w=setup(`dist/${prefix}index.html`,true),d=w.document;
+    const dialog=d.getElementById('language-dialog');
+    const header=d.querySelector('.header-language summary'),footer=d.querySelector('#langFooter summary');
+    const prompts=[...header.querySelectorAll('.language-cycle > span')];
+    const cycle=prompts.map(item=>item.lang);
+    const expected={'zh-CN':'选择语言',en:'Language',ja:'言語を選ぶ'};
+    for(const prompt of prompts) assert.equal(prompt.textContent,expected[prompt.lang]);
+    assert.equal(prompts[0].textContent,header.getAttribute('aria-label'));
+    assert.equal(cycle[0],d.documentElement.lang);
+    assert.deepEqual(cycle.slice(0,-1).sort(),['en','ja','zh-CN']);
+    assert.equal(cycle.at(-1),cycle[0]);
+    assert.ok(header.querySelector('use').getAttribute('href').endsWith('#icon-yuyan'));
+    const current=dialog.querySelector('.language-choices [aria-current]');
+    assert.equal(current.getAttribute('hreflang'),cycle[0]);
+    assert.equal(current.querySelector('[lang]').textContent,footer.textContent.trim());
+    for(const trigger of [header,footer]) {
+      assert.equal(trigger.getAttribute('aria-controls'),dialog.id);
+      assert.equal(trigger.getAttribute('aria-haspopup'),'dialog');
+      trigger.click();
+      assert.equal(dialog.open,true);
+      assert.equal(trigger.parentElement.open,false);
+      assert.equal(d.querySelectorAll('dialog[open]').length,1);
+      if (trigger===header) dialog.querySelector('[data-close-dialog]').click();
+      else current.click();
+      assert.equal(dialog.open,false);
+    }
     w.happyDOM.abort();
   }
 });
@@ -128,10 +160,31 @@ test('Reduced motion closes the menu immediately, including on English pages',()
   toggle.click();assert.equal(toggle.getAttribute('aria-label'),'Close menu');toggle.click();assert.equal(menu.open,false);assert.equal(toggle.getAttribute('aria-label'),'Open menu');
   w.happyDOM.abort();
 });
-test('Privacy dismissal is page-local, and passport explains the original internal-only status',()=>{
+test('Home notice follows studio visibility and dismissal is page-local',()=>{
+  const settings=JSON.parse(fs.readFileSync('src/data/home-notice.json','utf8'));
+  for(const lang of ['','en/','ja/']){
+    const w=setup(`dist/${lang}index.html`);const d=w.document;
+    const notice=d.querySelector('.privacy-notice');
+    assert.equal(Boolean(notice),settings.enabled);
+    if(notice){
+      const copy=parse(fs.readFileSync(`src/data/${d.documentElement.lang}.yml`,'utf8')).index.window;
+      assert.equal(notice.dataset.noticeStyle,settings.style);
+      assert.equal(notice.querySelector('.notice-message > span').textContent,copy.text);
+      assert.equal(notice.querySelector('a')?.getAttribute('href') || '',copy.href);
+      assert.equal(notice.querySelector('a')?.textContent.trim() || '',copy.link.trim());
+      notice.querySelector('[data-dismiss-notice]').click();
+      assert.equal(notice.classList.contains('dismissed'),true);
+      assert.equal(w.localStorage.length,0);
+    }
+    const pieces=d.querySelectorAll('#pickup-copy .pickup-meta .pickup-triangles[aria-hidden=true] > g');
+    assert.equal(pieces.length,3);
+    assert.equal(new Set([...pieces].map(piece=>piece.getAttribute('color'))).size,3);
+    assert.equal(d.querySelector('#pickup-copy .pickup-meta .ui-icon, .pickup-triangle'),null);
+    w.happyDOM.abort();
+  }
+});
+test('Passport explains the original internal-only status',()=>{
   const w=setup();const d=w.document;
-  d.querySelector('[data-dismiss-notice]').click();assert.equal(d.querySelector('.privacy-notice').classList.contains('dismissed'),true);
-  assert.equal(w.localStorage.length,0);
   d.querySelector('[data-account]').click();assert.equal(d.getElementById('account-dialog').open,true);
   assert.match(d.getElementById('account-dialog').textContent,/内部测试/);
   d.getElementById('account-dialog').close();w.happyDOM.abort();

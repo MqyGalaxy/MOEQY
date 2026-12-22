@@ -69,6 +69,32 @@ test('Studio prepares locale drafts, preserves dictionary comments, and associat
   assert.throws(()=>store.saveDictionary({locale:'en',entries:[{path:['__proto__','evil'],value:'bad'}],revision:store.snapshot().revision}),/格式/);
   assert.throws(()=>store.addLocale({code:'../../escape',label:'Bad',revision:store.snapshot().revision}),/语言代码/);
 });
+test('Home notices share dictionary copy, reject unsafe links, and back up only changed files',t=>{
+  const {store,root,write}=fixture(t);
+  write('src/data/home-notice.json','{"style":"bar","enabled":false}');
+  const content={'zh-CN':{text:'网站通知',link:'了解详情',href:'/privacy/'},en:{text:'Site update',link:'',href:''}};
+  const save=(changes={})=>store.saveNotice({enabled:true,style:'pill',content,revision:store.snapshot().revision,...changes});
+  const {revision}=store.snapshot();
+  assert.throws(()=>save({style:'invalid'}),/设置/);
+  assert.throws(()=>save({content:{...content,en:{...content.en,text:''}}}),/English通知正文/);
+  for(const href of ['javascript:alert(1)','//example.com','/\\example.com','']) {
+    assert.throws(()=>save({content:{...content,en:{text:'Update',link:'Details',href}}}),/地址/);
+  }
+  assert.equal(store.snapshot().revision,revision);
+  const saved=save();
+  assert.equal(fs.readFileSync(path.join(root,saved.backup,'src/data/home-notice.json'),'utf8'),'{"style":"bar","enabled":false}');
+  const raw=fs.readFileSync(path.join(root,'src/data/zh-CN.yml'),'utf8');
+  assert.match(raw,/# Preserve comments/);
+  assert.deepEqual(parse(raw).index.window,content['zh-CN']);
+  assert.equal(store.snapshot().dictionaries.en.find(e=>e.path.join('.')==='index.window.text').value,'Site update');
+  assert.equal(save().backup,null);
+  assert.throws(()=>store.saveDictionary({locale:'zh-CN',entries:[{path:['index','window','href'],value:'javascript:alert(1)'}],revision:saved.revision}),/地址/);
+  const hidden=save({enabled:false});
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,hidden.backup,'manifest.json'),'utf8'));
+  assert.deepEqual(manifest.files.map(e=>e.file),['src/data/home-notice.json']);
+  assert.deepEqual(store.snapshot().notice,{enabled:false,style:'pill'});
+  assert.throws(()=>save({revision:saved.revision}),error=>error.status===409);
+});
 test('Studio upload checks type, writes a unique local asset and leaves existing files intact',t=>{
   const {store,root}=fixture(t);const data=Buffer.from([137,80,78,71,13,10,26,10]).toString('base64');
   const a=store.upload({name:'../../cover.png',data}),b=store.upload({name:'cover.png',data});
@@ -83,6 +109,11 @@ test('Studio HTTP service rejects cross-origin, bad Host and missing-token write
   const origin=`http://127.0.0.1:${server.address().port}`;
   const state=await (await fetch(`${origin}/api/state`)).json();assert.ok(state.token);
   const send=(endpoint,headers,data={})=>fetch(`${origin}/api/${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
+  assert.equal((await send('notice',{})).status,403);
+  const fields={text:'News',link:'',href:''};
+  const notice=await send('notice',{'X-Studio-Token':state.token},{revision:state.revision,enabled:true,style:'note',content:{'zh-CN':fields,en:fields}});
+  assert.equal(notice.status,200);
+  assert.equal((await (await fetch(`${origin}/api/state`)).json()).notice.style,'note');
   assert.equal((await send('post',{})).status,403);
   assert.equal((await send('post',{'X-Studio-Token':state.token,Origin:'https://evil.example'})).status,403);
   const badHost=await new Promise((resolve,reject)=>http.get(origin,{headers:{Host:'evil.example'}},response=>{response.resume();resolve(response.statusCode);}).on('error',reject));
@@ -117,7 +148,7 @@ test('Studio UI edits source-backed content, keeps work language buffers and ren
   window.document.write(fs.readFileSync('tools/content-studio/index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,''));
   window.fetch=async(url,options)=>{
     const input=options?.body?JSON.parse(options.body):{};
-    const routes={'/api/state':()=>({...store.snapshot(),token:'test'}),'/api/work':()=>store.saveWork(input),'/api/post':()=>store.savePost(input),'/api/preview':()=>({html:marked.parse(input.body)})};
+    const routes={'/api/state':()=>({...store.snapshot(),token:'test'}),'/api/work':()=>store.saveWork(input),'/api/notice':()=>store.saveNotice(input),'/api/post':()=>store.savePost(input),'/api/preview':()=>({html:marked.parse(input.body)})};
     try{return {ok:true,json:async()=>routes[url]()};}catch(error){return {ok:false,json:async()=>({error:error.message})};}
   };
   window.__relationHelpers=relationHelpers;
@@ -131,4 +162,17 @@ test('Studio UI edits source-backed content, keeps work language buffers and ren
   d.querySelector('#preview').click();await flush();assert.equal(d.querySelector('iframe').getAttribute('sandbox'),'');assert.match(d.querySelector('iframe').srcdoc,/中文正文/);
   d.querySelector('#content-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await flush();
   assert.equal(store.snapshot().works[0].text.en.title,'English title');assert.equal(store.snapshot().works[0].bodies['zh-CN'],'## 中文正文');
+  d.querySelector('[data-section=notice]').click();await flush();
+  assert.equal(d.querySelector('.library').hidden,true);
+  d.querySelector('[name=enabled]').click();
+  d.querySelector('[name=style][value=note]').click();
+  change('text','<b>只显示文字</b>');change('link','关于');change('href','/about/');
+  assert.equal(d.querySelector('.notice-message b'),null);
+  assert.equal(d.querySelector('.privacy-notice').dataset.noticeStyle,'note');
+  d.querySelector('[data-notice-locale=en]').click();change('text','New content');
+  d.querySelector('[data-notice-locale="zh-CN"]').click();
+  assert.equal(d.querySelector('[name=text]').value,'<b>只显示文字</b>');
+  d.querySelector('#content-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await flush();
+  assert.deepEqual(store.snapshot().notice,{enabled:true,style:'note'},d.querySelector('#status').textContent);
+  assert.equal(store.snapshot().dictionaries.en.find(e=>e.path.join('.')==='index.window.text').value,'New content');
 });

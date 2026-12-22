@@ -1,0 +1,44 @@
+---
+import Icon from './Icon.astro';
+import { link, translations, ui, type Lang } from '../lib/content';
+import '../styles/language-dialog.css';
+
+interface Props {
+  lang: Lang;
+  languages: { code: Lang; label: string; href: string }[];
+}
+const { lang, languages } = Astro.props;
+---
+<dialog id="language-dialog" class="language-dialog" aria-labelledby="language-title">
+  <div class="language-sheet">
+    <img class="language-logo" src="/images/moeqy-logo.svg" alt="MOEQY" width="1020" height="326" />
+    <button type="button" class="language-close" data-close-dialog aria-label={ui(lang, 'Close', '关闭')}>
+      <Icon name="close" />
+    </button>
+    <div class="language-content">
+      <div class="language-art" aria-hidden="true">
+        <img src="/img/language-globe.svg" width="520" height="468" alt="" />
+        <span lang="zh-CN">你好！</span>
+        <span lang="en">Hello!</span>
+        <span lang="ja">こんにちは！</span>
+      </div>
+      <div class="language-panel">
+        <div class="language-heading" aria-hidden="true">LANGUAGE</div>
+        <h2 id="language-title">{ui(lang, 'Choose language', '选择语言')}</h2>
+        <div class="language-choices">
+          {languages.map(({code, label, href}) => (
+            <a href={href} hreflang={code} aria-current={lang === code ? 'true' : undefined}>
+              <span lang={code}>{label}</span>
+              {lang === code
+                ? <small><Icon name="heart" />{ui(lang, 'Current language', '当前语言')}</small>
+                : <span class="language-arrow"><Icon name="arrow" direction="up-right" /></span>}
+            </a>
+          ))}
+        </div>
+        <a class="language-help" href={link(lang, 'help/translate')}>
+          {translations[lang].helpTranslate}<Icon name="arrow" direction="up-right" />
+        </a>
+      </div>
+    </div>
+  </div>
+</dialog>

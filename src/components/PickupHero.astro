@@ -85,8 +85,23 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
   <span class="pickup-announcement" aria-live="polite" aria-atomic="true"></span>
   <div class="pickup-info" id="pickup-copy" data-copy-mode="full">
     <div class="pickup-copy-layout">
-    <div class="pickup-decor" aria-hidden="true"><i class="pickup-dots"></i><i class="pickup-disc"></i><i class="pickup-triangle"></i><i class="pickup-paper"></i><i class="pickup-heart"></i></div>
-    <div class="pickup-meta"><span class="tag">{t.index.tag.product}</span><time datetime="2024-02-10">2024.02.10</time><span aria-hidden="true"><Icon name="announcement" /></span></div>
+    <div class="pickup-decor" aria-hidden="true"><i class="pickup-dots"></i><i class="pickup-disc"></i><i class="pickup-paper"></i><i class="pickup-heart"></i></div>
+    <div class="pickup-meta">
+      <span class="tag">{t.index.tag.product}</span><time datetime="2024-02-10">2024.02.10</time>
+      <svg class="pickup-triangles" viewBox="0 0 234 168" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="pickup-heart-print" patternUnits="userSpaceOnUse" width="22" height="22" x="1" y="4">
+            <use href="/img/icon/heart.svg#heart" transform="translate(5 5) scale(.35)" color="white" opacity=".28" />
+          </pattern>
+          <path id="pickup-mint" d="M92 73 146 4 230 23Z" />
+          <path id="pickup-coral" d="M3 46 24 39 36 59Z" />
+          <path id="pickup-gold" d="M90 141 131 136 137 161Z" />
+        </defs>
+        <g color="#92d6c2"><use href="#pickup-mint" /><use href="#pickup-mint" fill="url(#pickup-heart-print)" /></g>
+        <g color="#fa849c"><use href="#pickup-coral" /><use href="#pickup-coral" fill="url(#pickup-heart-print)" /></g>
+        <g color="#ffcb32"><use href="#pickup-gold" /><use href="#pickup-gold" fill="url(#pickup-heart-print)" /></g>
+      </svg>
+    </div>
     <h1 title={t.index.title}><a href="https://blog.moeqy.com/Chinese-New-Year/" target="_blank" rel="noopener noreferrer">{t.index.title}</a></h1>
     <div class="pickup-description-wrap" data-truncated="true">
       <p class="pickup-description">{t.index.text}</p>
@@ -95,11 +110,13 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
     <div class="pickup-actions">
       <a class="pill-button feature-button" href={eventLink}>{ui(lang, 'View the event', '查看活动详情')}<span aria-hidden="true"><Icon name="arrow" direction="up-right" /></span></a>
       <a class="pickup-read-more" href={eventLink} data-introduction-open aria-haspopup="dialog" aria-controls="pickup-introduction">{ui(lang, 'Read more', '活动介绍')}<span aria-hidden="true"><Icon name="expand" /></span></a>
-      <a class="pickup-scroll" href="#introduction" aria-label="SCROLL DOWN"><span>SCROLL DOWN</span><b aria-hidden="true"><Icon name="arrow" direction="down" /></b></a>
+      <a class="pickup-scroll" href="#introduction" aria-label="SCROLL DOWN">
+        <span class="pickup-scroll-label">SCROLL DOWN</span>
+        <span class="pickup-scroll-icon" aria-hidden="true"><Icon name="scroll-down" /></span>
+      </a>
     </div>
     </div>
   </div>
-  <aside class="privacy-notice" aria-label={ui(lang, 'Privacy update', '隐私协议更新通知')}><span class="notice-mark"><Icon name="info" /></span><p>{t.index.window.text}<a href={link(lang,'privacy')}>{t.index.window.link}</a>{t.index.window.end}</p><button data-dismiss-notice aria-label={ui(lang, 'Dismiss notice', '关闭通知')}><Icon name="close" /></button></aside>
 </section>
 <dialog class="pickup-introduction" id="pickup-introduction" aria-labelledby="pickup-introduction-title">
   <button class="dialog-close" data-close-dialog aria-label={ui(lang, 'Close introduction', '关闭活动介绍')}><Icon name="close" /></button>

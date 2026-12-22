@@ -1,0 +1,160 @@
+/* The same notice styles are used by the homepage and the studio preview. */
+.privacy-notice {
+  --notice-pink: #e65097;
+  --notice-ink: #70516f;
+  --notice-link: #b72c70;
+  --notice-stripe: repeating-linear-gradient(-55deg, #f69cbe 0 12px, white 12px 18px, #78ced2 18px 30px, white 30px 36px, #c3a5ca 36px 48px, white 48px 54px);
+  position: fixed;
+  z-index: 32;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 10px 24px calc(7px + env(safe-area-inset-bottom));
+  color: var(--notice-ink);
+  background: white;
+  box-shadow: 0 -5px 24px #67476210;
+}
+.privacy-notice.dismissed { display: none; }
+.privacy-notice[data-notice-style="bar"] {
+  background:
+    var(--notice-stripe) top / 100% 4px no-repeat,
+    linear-gradient(90deg, transparent, #fff 27% 73%, transparent),
+    radial-gradient(#d78ca535 1px, transparent 1.3px) 0 0 / 8px 8px,
+    linear-gradient(105deg,#fff1f7,white 40% 60%,#e9fbfb);
+}
+.notice-stamp {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 4px;
+  color: white;
+  background: var(--notice-pink);
+  box-shadow: -4px 3px #86d4d5;
+  rotate: -3deg;
+  font: 800 11px/1 var(--display-font, sans-serif);
+  letter-spacing: .12em;
+}
+.notice-stamp b { font-weight: inherit; }
+.notice-stamp .ui-icon { font-size: 16px; }
+.notice-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  margin: 0;
+  padding-block: 5px;
+  max-width: 64rem;
+  min-width: 0;
+  max-height: max(65px, 25svh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: .025em;
+}
+.notice-message > span { white-space: pre-line; }
+.notice-message a {
+  color: var(--notice-link);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.notice-message a .ui-icon { margin-left: 5px; font-size: 1em; vertical-align: -.12em; }
+.notice-message a:hover { text-decoration-thickness: 2px; }
+.notice-message a:focus-visible { outline-offset: 1px; }
+.privacy-notice [data-dismiss-notice] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #f9eef5 70%, transparent 73%);
+  font-size: 16px;
+  transition: color .2s, background-color .2s;
+}
+.privacy-notice [data-dismiss-notice]:hover { background: #f9eef5; color: var(--notice-link); }
+
+/* A smaller, floating option for short messages. */
+.privacy-notice[data-notice-style="pill"] {
+  right: var(--rail, 0px);
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: min(880px, calc(100% - var(--rail, 0px) - 32px));
+  margin-inline: auto;
+  gap: 14px;
+  padding: 6px 9px 6px 12px;
+  border: 1px solid #cce9eb;
+  border-radius: 38px;
+  box-shadow: 0 6px 24px #67476220, 0 3px #a7dedf;
+}
+[data-notice-style="pill"] .notice-stamp { background: #45b9c8; padding: 10px; border-radius: 50%; box-shadow: none; rotate: -10deg; }
+[data-notice-style="pill"] .notice-stamp b { display: none; }
+[data-notice-style="pill"] .notice-message a { color: #217681; }
+
+/* Taped memo scrolls away with the video. */
+.privacy-notice[data-notice-style="note"] {
+  position: absolute;
+  inset: calc(var(--header-expanded, 100px) + 16px) auto auto var(--gutter, 20px);
+  width: min(352px, calc(100% - var(--gutter, 20px) * 2));
+  padding: 18px 22px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  border-radius: 3px 3px 20px 3px;
+  background: repeating-linear-gradient(white 0 23px, #f8eaf2 23px 24px);
+  box-shadow: 4px 5px #edb6d0, 0 8px 24px #42203d26;
+}
+[data-notice-style="note"]::before { content: ""; position: absolute; width: 80px; height: 18px; left: 39%; top: -10px; background: repeating-linear-gradient(-45deg, #92e0e3 0 6px, #b4ebea 6px 12px); opacity: .9; rotate: 5deg; }
+[data-notice-style="note"] .notice-stamp { background: none; color: var(--notice-link); box-shadow: none; padding: 0; rotate: none; }
+[data-notice-style="note"] .notice-message { display: block; font-size: 13px; line-height: 24px; }
+[data-notice-style="note"] .notice-message a { display: inline-block; max-width: 100%; margin-left: 6px; }
+[data-notice-style="note"] [data-dismiss-notice] { position: absolute; top: 4px; right: 5px; }
+
+/* Reserve the first paint before measuring wrapped lines or safe-area insets. */
+html:has(.is-home > [data-notice-style="bar"]:not(.dismissed)) { --notice-space: 61px; }
+html:has(.is-home > [data-notice-style="pill"]:not(.dismissed)) { --notice-space: 72px; }
+html:has(.is-home > .privacy-notice) { scroll-padding-bottom: var(--notice-space, 0px); }
+.is-home .site-footer { margin-bottom: var(--notice-space, 0px); }
+.is-home:has(> [data-notice-style="bar"]) .side-nav { height: calc(100dvh - var(--notice-space, 0px)); }
+@media (min-width: 901px) and (max-height: 680px) {
+  .is-home:has(> [data-notice-style="bar"]:not(.dismissed)) .side-nav { padding-block: 16px; gap: 12px; overflow-y: auto; justify-content: safe center; }
+  .is-home:has(> [data-notice-style="bar"]:not(.dismissed)) .side-sign { display: none; }
+}
+@media (max-width: 760px), (max-height: 530px) {
+  .privacy-notice { padding: 8px 8px calc(4px + env(safe-area-inset-bottom)) 16px; gap: 10px; }
+  .notice-stamp { padding: 6px; }
+  [data-notice-style="bar"] .notice-stamp b { display: none; }
+  .notice-message { display: block; font-size: 12px; letter-spacing: 0; }
+  .notice-message a { display: inline-block; max-width: 100%; margin-left: 6px; }
+  .privacy-notice[data-notice-style="pill"] { gap: 8px; padding: 4px 5px 4px 10px; border-radius: 24px; }
+  [data-notice-style="pill"] .notice-stamp { padding: 7px; }
+  .privacy-notice[data-notice-style="note"] { padding: 14px 18px 8px; }
+}
+@media (max-width: 760px) {
+  /* The local Astro toolbar peeks out from the bottom edge on touch screens. */
+  .is-home:has(astro-dev-toolbar) [data-notice-style="bar"] { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 640px) {
+  /* Keep the video controls accessible when a memo cannot fit under the header. */
+  .is-home > .privacy-notice[data-notice-style="note"] {
+    position: fixed; inset: auto auto calc(9px + env(safe-area-inset-bottom)) 12px;
+    width: fit-content; max-width: calc(100% - var(--rail) - 28px);
+    flex-direction: row; align-items: center; padding: 3px 5px 3px 16px; gap: 10px;
+  }
+  .is-home [data-notice-style="note"] .notice-stamp b { display: none; }
+  .is-home [data-notice-style="note"] .notice-message { font-size: 12px; line-height: 1.6; }
+  .is-home [data-notice-style="note"] [data-dismiss-notice] { position: static; }
+}
+@media (scripting: none) {
+  .is-home > .privacy-notice:not([data-notice-style="note"]) { position: absolute; }
+  .is-home > .privacy-notice .notice-message { max-height: 65px; }
+  html:has(.is-home > .privacy-notice:not([data-notice-style="note"])) { --notice-space: calc(98px + env(safe-area-inset-bottom)); }
+  .privacy-notice [data-dismiss-notice] { display: none; }
+}
+@media print { .privacy-notice { display: none; } }

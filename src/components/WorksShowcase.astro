@@ -43,7 +43,13 @@ const number = (index: number) => String(index + 1).padStart(2, '0');
     {visible.length > 1 && <div class="works-controls" data-work-controls hidden>
       <div class="works-arrows"><button type="button" data-work-prev aria-label={ui(lang, 'Previous work', '上一个作品')}><Icon name="arrow" /></button><button type="button" data-work-next aria-label={ui(lang, 'Next work', '下一个作品')}><Icon name="arrow" direction="right" /></button></div>
       <div class="works-tabs" role="tablist" aria-label={ui(lang, 'Choose a work', '选择作品')}>{visible.map((work,index) => <button type="button" role="tab" data-work-tab id={`work-tab-${work.id}`} aria-controls={`work-panel-${work.id}`} aria-selected={index===0} tabindex={index===0 ? 0 : -1}><span class="works-thumb"><svg class="works-progress" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle data-work-progress cx="32" cy="32" r="30" pathLength="100" /></svg><img src={work.logo || work.cover} alt="" width="64" height="64" loading="lazy" /></span><span>{workText(work,lang).title}</span></button>)}</div>
-      <div class="works-playback"><span class="works-count"><b data-work-current>01</b><span>/ {String(visible.length).padStart(2,'0')}</span></span><button type="button" data-work-play aria-label={ui(lang, 'Pause slideshow', '暂停轮播')}><span data-work-play-icon aria-hidden="true"><span class="work-pause-icon"><Icon name="pause" /></span><span class="work-resume-icon"><Icon name="play" /></span></span><span data-work-play-label>{ui(lang, 'Pause', '暂停')}</span></button><small data-original-font="body">10 SEC / AUTO</small></div>
+      <div class="works-playback">
+        <span class="works-count"><b data-work-current>01</b><span>/ {String(visible.length).padStart(2,'0')}</span></span>
+        <button type="button" data-work-play aria-label={ui(lang, 'Pause slideshow', '暂停轮播')}>
+          <span data-work-play-icon aria-hidden="true"><span class="work-pause-icon"><Icon name="pause" /></span><span class="work-resume-icon"><Icon name="play" /></span></span>
+          <span data-work-play-label>{ui(lang, 'Pause', '暂停')}</span>
+        </button>
+      </div>
     </div>}
     <span class="works-announcement" data-work-announcement aria-live="polite" aria-atomic="true"></span>
   </> : <p class="works-empty-message">{ui(lang, 'New creations are on the way.', '新的作品正在准备中。')}</p>}

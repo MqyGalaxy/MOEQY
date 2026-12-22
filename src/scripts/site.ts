@@ -144,7 +144,22 @@ pickupIntroduction?.addEventListener('close', () => {
     ? introductionTrigger : introductionTriggers.find(trigger => getComputedStyle(trigger).display !== 'none') || document.querySelector<HTMLAnchorElement>('.pickup-info h1 a');
   target?.focus({ preventScroll: true });
 });
-document.querySelector('[data-dismiss-notice]')?.addEventListener('click', () => document.querySelector('.privacy-notice')?.classList.add('dismissed'));
+const notice = document.querySelector<HTMLElement>('[data-notice-style]');
+let noticeSpace = 0;
+const measureNotice = () => {
+  if (!notice) return;
+  const style = getComputedStyle(notice);
+  const height = !notice.classList.contains('dismissed') && style.position === 'fixed'
+    ? notice.offsetHeight + (parseFloat(style.bottom) || 0) : 0;
+  if (height === noticeSpace) return;
+  noticeSpace = height;
+  document.documentElement.style.setProperty('--notice-space', `${height}px`);
+};
+notice?.querySelector('[data-dismiss-notice]')?.addEventListener('click', () => {
+  notice.classList.add('dismissed');
+  measureNotice();
+  invalidatePickupFit();
+});
 
 const account = document.querySelector<HTMLDialogElement>('#account-dialog');
 document.querySelectorAll('[data-account]').forEach(trigger => trigger.addEventListener('click', event => { event.preventDefault(); account?.showModal(); }));
@@ -155,7 +170,7 @@ const topLinkBoundary = document.querySelector<HTMLElement>(document.body.classL
 const updateTopLink = () => {
   if (!topLink) return;
   const gap = parseFloat(getComputedStyle(topLink).getPropertyValue('--back-top-gap')) || 0;
-  const restingCenter = window.innerHeight - gap - topLink.offsetHeight / 2;
+  const restingCenter = window.innerHeight - noticeSpace - gap - topLink.offsetHeight / 2;
   const boundaryTop = topLinkBoundary?.getBoundingClientRect().top ?? Infinity;
   const lift = Math.max(0, restingCenter - boundaryTop);
   // As the boundary enters the button's center, follow it pixel-for-pixel.
@@ -181,8 +196,8 @@ const fitPickupCopy = (mobile: boolean) => {
   const key = `${mobile}/${pickupInfo.clientWidth}/${available}`;
   if (key === pickupFitKey) return;
   pickupFitKey = key;
-  // Always use the original description (four desktop lines / two mobile lines).
-  // Compact decoration first; never substitute an independently written summary.
+  // Compact decoration before clamping any more of the original description.
+  pickupInfo.style.removeProperty('--pickup-lines');
   for (const mode of ['full', 'tight', 'minimal']) {
     pickupInfo.dataset.copyMode = mode;
     const description = pickupInfo.querySelector<HTMLElement>('.pickup-description');
@@ -194,6 +209,18 @@ const fitPickupCopy = (mobile: boolean) => {
       if (!mobile && description.scrollHeight <= description.clientHeight + 1) wrap.dataset.truncated = 'false';
     }
     if (pickupCopy.getBoundingClientRect().height <= available + .5) break;
+    if (mode === 'minimal' && !mobile && description && wrap) {
+      // The notice, translated title and cards share a finite first screen.
+      wrap.dataset.truncated = 'true';
+      const room = available - pickupCopy.offsetHeight + description.offsetHeight;
+      const line = parseFloat(getComputedStyle(description).lineHeight);
+      if (line > 0) pickupInfo.style.setProperty('--pickup-lines', String(Math.max(1, Math.min(4, Math.floor(room / line)))));
+    }
+  }
+  if (pickupNotes) {
+    // Use layout offsets so the slide entrance animation cannot change the artwork size.
+    const gap = pickupInfo.offsetTop + pickupCopy.offsetTop - pickupNotes.offsetTop - pickupNotes.offsetHeight;
+    pickupInfo.style.setProperty('--triangle-room', `${Math.max(26, gap + 19)}px`);
   }
 };
 type CurvePoint = [number, number];
@@ -442,7 +469,7 @@ const updateHeader = () => {
   if (menu?.open) positionMenuToggle();
 };
 let ticking = false;
-const updateScroll = () => { updateTopLink(); updateHeader(); ticking = false; };
+const updateScroll = () => { measureNotice(); updateTopLink(); updateHeader(); ticking = false; };
 const queueScrollUpdate = () => { if (!ticking) { ticking = true; requestAnimationFrame(updateScroll); } };
 window.addEventListener('scroll', queueScrollUpdate, { passive: true });
 window.addEventListener('resize', queueScrollUpdate);
@@ -456,6 +483,7 @@ document.fonts?.addEventListener('loadingdone', invalidatePickupFit);
 reduced.addEventListener('change', queueScrollUpdate);
 if (typeof ResizeObserver !== 'undefined') {
   const resizeObserver = new ResizeObserver(invalidatePickupFit);
+  if (notice) resizeObserver.observe(notice);
   if (videoSurface) resizeObserver.observe(videoSurface);
   if (pickupInfo) resizeObserver.observe(pickupInfo);
   if (pickupCopy) resizeObserver.observe(pickupCopy);
@@ -474,8 +502,30 @@ reduced.addEventListener('change', updateMotion);
 document.addEventListener('visibilitychange', updateMotion);
 updateMotion();
 
-// Native details keeps language navigation available without JavaScript.
+// Without dialog support or JavaScript, both native disclosures still have working links.
 const languageMenus = document.querySelectorAll<HTMLDetailsElement>('.header-language-picker, .site-footer .language-picker');
+const languageDialog = document.querySelector<HTMLDialogElement>('#language-dialog');
+if (languageDialog?.showModal) {
+  languageMenus.forEach(picker => {
+    const trigger = picker.querySelector('summary');
+    if (!trigger) return;
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-controls', languageDialog.id);
+    trigger.addEventListener('click', event => {
+      event.preventDefault();
+      picker.open = false;
+      // Ensure native dialog focus restoration also works for pointer users in Safari.
+      trigger.focus({ preventScroll: true });
+      languageDialog.showModal();
+    });
+  });
+  languageDialog.querySelector('a[aria-current]')?.addEventListener('click', event => {
+    if (!(event instanceof MouseEvent) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    languageDialog.close();
+  });
+  window.addEventListener('pagehide', () => languageDialog.close());
+}
 document.addEventListener('click', event => {
   languageMenus.forEach(menu => {
     if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;

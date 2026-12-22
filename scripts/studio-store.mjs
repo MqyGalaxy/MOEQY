@@ -9,6 +9,7 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const localePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
+const noticeFile = 'src/data/home-notice.json';
 export function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 function required(value, name) { if (typeof value !== 'string' || !value.trim()) fail(`请填写${name}`); return value.trim(); }
 function plain(value) { return value && typeof value === 'object' && !Array.isArray(value); }
@@ -47,7 +48,8 @@ export function createStore(root) {
     });
   }
   function locales() { return JSON.parse(read('src/data/locales.json')); }
-  function sourceFiles() { return [...new Set(['src/data/works.json', 'src/data/locales.json', 'src/data/legacy-post-body-hashes.json', ...locales().map(l=>l.dictionary), ...walk('src/content/posts'), ...walk('src/content/works')])].sort(); }
+  function noticeSettings() { return JSON.parse(read(noticeFile) || '{"enabled":false,"style":"bar"}'); }
+  function sourceFiles() { return [...new Set([noticeFile, 'src/data/works.json', 'src/data/locales.json', 'src/data/legacy-post-body-hashes.json', ...locales().map(l=>l.dictionary), ...walk('src/content/posts'), ...walk('src/content/works')])].sort(); }
   function revision() { const hash = createHash('sha256'); for (const name of sourceFiles()) hash.update(name).update('\0').update(read(name)).update('\0'); return hash.digest('hex'); }
   function snapshot() {
     const languages = locales();
@@ -56,7 +58,7 @@ export function createStore(root) {
       return { slug: file.slice('src/content/posts/'.length,-3), meta, body };
     });
     const works = JSON.parse(read('src/data/works.json')).map(work => ({ ...work, bodies:Object.fromEntries(languages.map(l=>[l.code,read(`src/content/works/${work.id}/${l.code}.md`)])) }));
-    return { revision:revision(), locales:languages, posts, works, articleGroups:relationGroups(posts).map(group=>({id:group.id,key:group.key,slugs:group.posts.map(p=>p.slug)})),
+    return { revision:revision(), locales:languages, posts, works, notice:noticeSettings(), articleGroups:relationGroups(posts).map(group=>({id:group.id,key:group.key,slugs:group.posts.map(p=>p.slug)})),
       dictionaries:Object.fromEntries(languages.map(l=>[l.code,flatten(parse(read(l.dictionary)) || {})])),
       assets:walk('public').filter(f=>/\.(png|jpe?g|webp|gif|svg)$/i.test(f)).map(f=>f.slice(6)) };
   }
@@ -203,6 +205,33 @@ export function createStore(root) {
     changes['src/data/works.json']=JSON.stringify(list,null,2)+'\n';
     return commit(changes,expected);
   }
+  function validateNotice(copy,locale,enabled) {
+    if(!plain(copy) || ['text','link','href'].some(key=>typeof copy[key]!=='string')) fail(`${locale.label}通知格式错误`);
+    if(enabled) required(copy.text,`${locale.label}通知正文`);
+    if(Boolean(copy.link.trim())!==Boolean(copy.href.trim())) fail(`${locale.label}的链接文字与地址需同时填写或同时留空`);
+    if(copy.href) {
+      if(/[\s\\]/.test(copy.href)) fail(`${locale.label}链接地址不能含空白或反斜杠`);
+      href(copy.href);
+    }
+  }
+  function saveNotice({enabled,style,content,revision:expected}) {
+    if(typeof enabled!=='boolean' || !['bar','pill','note'].includes(style) || !plain(content)) fail('通知设置格式错误');
+    const changes={}, current=noticeSettings();
+    if(enabled!==current.enabled || style!==current.style) changes[noticeFile]=JSON.stringify({enabled,style},null,2)+'\n';
+    for(const locale of locales().filter(l=>l.status==='live')) {
+      const copy=content[locale.code];
+      validateNotice(copy,locale,enabled);
+      const doc=parseDocument(read(locale.dictionary));
+      if(doc.errors.length) fail(`${locale.label}字典 YAML 格式错误`);
+      for(const key of ['text','link','href']) {
+        const path=['index','window',key];
+        if(doc.getIn(path)===copy[key]) continue;
+        doc.setIn(path,copy[key]);
+        changes[locale.dictionary]=doc.toString();
+      }
+    }
+    return commit(changes,expected);
+  }
   function saveDictionary(input) {
     const locale=locales().find(l=>l.code===input.locale);
     if(!locale || !Array.isArray(input.entries)) fail('语言或文案格式错误');
@@ -211,6 +240,7 @@ export function createStore(root) {
       if(!Array.isArray(entry.path) || !entry.path.length || entry.path.some(k=>forbidden.has(k) || !['string','number'].includes(typeof k)) || typeof entry.value!=='string') fail('翻译键格式错误');
       doc.setIn(entry.path,entry.value);
     }
+    if(locale.status==='live' && doc.hasIn(['index','window'])) validateNotice(doc.toJS().index.window,locale,noticeSettings().enabled);
     return commit({[locale.dictionary]:doc.toString()},input.revision);
   }
   function addLocale(input) {
@@ -235,5 +265,5 @@ export function createStore(root) {
     fs.mkdirSync(path.dirname(safe(file)),{recursive:true});fs.writeFileSync(safe(file),bytes,{flag:'wx'});
     return {path:file.slice(6)};
   }
-  return {snapshot,savePost,saveWork,saveDictionary,addLocale,upload,saveRelations,migrateLegacyRelations,safe};
+  return {snapshot,savePost,saveWork,saveNotice,saveDictionary,addLocale,upload,saveRelations,migrateLegacyRelations,safe};
 }

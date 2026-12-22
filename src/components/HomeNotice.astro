@@ -1,0 +1,30 @@
+---
+import Icon from './Icon.astro';
+import settings from '../data/home-notice.json';
+import { translations, ui, type Lang } from '../lib/content';
+import '../styles/home-notice.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const { text, link, href } = translations[lang].index.window;
+---
+{settings.enabled && text && (
+  <aside class="privacy-notice" data-notice-style={settings.style} aria-label={ui(lang, 'Home notice', '首页通知')}>
+    <span class="notice-stamp" aria-hidden="true"><Icon name="mail" /><b>NOTICE</b></span>
+    <p class="notice-message">
+      <span>{text}</span>
+      {link && href && <a href={href}>{link}<Icon name="arrow" direction="up-right" /></a>}
+    </p>
+    <button type="button" data-dismiss-notice aria-label={ui(lang, 'Dismiss notice', '关闭通知')}><Icon name="close" /></button>
+  </aside>
+)}
+{import.meta.env.DEV && settings.enabled && (
+  <script is:inline>
+    // Static routes omit the query string during rendering. Preview only in dev.
+    {
+      const choice = new URLSearchParams(location.search).get('notice');
+      const notice = document.querySelector('[data-notice-style]');
+      if (notice && ['bar', 'pill', 'note'].includes(choice)) notice.dataset.noticeStyle = choice;
+    }
+  </script>
+)}

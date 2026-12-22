@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 468" fill="none">
+  <defs>
+    <linearGradient id="ocean" x1="0" y1="0" x2=".78" y2="1">
+      <stop stop-color="#8ce5ce"/><stop offset="1" stop-color="#43b5c8"/>
+    </linearGradient>
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="3.5" cy="3.5" r="1.35" fill="#fff" opacity=".53"/>
+    </pattern>
+    <clipPath id="globe"><circle cx="260" cy="233" r="151"/></clipPath>
+    <path id="heart" d="M0 11 10 0 17 7 24 0 34 11 17 28Z"/>
+    <path id="spark" d="M0-20Q3-3 17 0Q3 3 0 20Q-3 3-17 0Q-3-3 0-20"/>
+  </defs>
+  <circle cx="260" cy="233" r="178" fill="#eefaf9"/>
+  <circle cx="260" cy="233" r="190" stroke="#97d9d7" stroke-width="2" stroke-dasharray="2 9"/>
+  <g transform="rotate(-16 260 233)">
+    <ellipse cx="260" cy="233" rx="240" ry="67" stroke="#ad91b0" stroke-width="3" stroke-dasharray="7 9" stroke-linecap="round"/>
+    <circle cx="260" cy="233" r="157" fill="white"/>
+    <g clip-path="url(#globe)">
+      <circle cx="260" cy="233" r="151" fill="url(#ocean)"/>
+      <circle cx="213" cy="175" r="172" fill="url(#dots)"/>
+      <g stroke="white" stroke-width="5" opacity=".92">
+        <ellipse cx="260" cy="233" rx="88" ry="152"/>
+        <path d="M260 80v306M109 233h302M121 156Q260 193 399 156M121 310Q260 273 399 310"/>
+      </g>
+    </g>
+    <path d="M20 233a240 67 0 0 0 480 0" stroke="white" stroke-width="10"/>
+    <path d="M20 233a240 67 0 0 0 480 0" stroke="#ad91b0" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 9"/>
+  </g>
+  <g transform="translate(221 183) rotate(7)">
+    <path d="M0 0a42 42 0 0 1 84 0c0 26-42 70-42 70S0 26 0 0Z" fill="#e65097" stroke="white" stroke-width="7" stroke-linejoin="round"/>
+    <use href="#heart" transform="translate(18 -17) scale(1.4)" fill="white"/>
+  </g>
+  <g fill="#ff8db8">
+    <use href="#heart" transform="translate(43 195) rotate(-19) scale(.84)"/>
+    <use href="#heart" transform="translate(391 352) rotate(14) scale(1.27)"/>
+    <use href="#heart" transform="translate(323 47) rotate(9) scale(.58)"/>
+  </g>
+  <g fill="#ffc749">
+    <use href="#spark" x="106" y="360"/>
+    <use href="#spark" x="434" y="278"/>
+    <use href="#spark" transform="translate(377 57) scale(.7)"/>
+  </g>
+  <circle cx="485" cy="176" r="8" fill="#e65097"/>
+  <circle cx="40" cy="318" r="8" fill="#45b9c8"/>
+  <circle cx="206" cy="38" r="6" fill="#ad91b0"/>
+</svg>
