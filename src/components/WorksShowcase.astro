@@ -9,6 +9,10 @@ const visible = selectWorks(items, placement);
 const home = placement === 'home';
 const sectionId = home ? 'works' : 'featured-works';
 const number = (index: number) => String(index + 1).padStart(2, '0');
+const corners = [
+  { side: 'start', height: 110, path: 'M3 3 141 44 37 107Z' },
+  { side: 'end', height: 144, path: 'M4 140 140 4 108 118Z' },
+];
 ---
 {(home || visible.length > 0) && <section id={sectionId} class:list={['section works-section', { 'works-empty': !visible.length, 'works-page-featured': !home }]} data-works aria-labelledby={`${sectionId}-heading`} data-lang={lang}>
   {home ? <>
@@ -17,7 +21,18 @@ const number = (index: number) => String(index + 1).padStart(2, '0');
   </> : <div class="works-featured-heading"><h2 id={`${sectionId}-heading`}>{ui(lang, 'Featured works', '推荐作品')}</h2><span data-original-font="body">SELECTED WITH LOVE <Icon name="heart" /></span></div>}
   {visible.length ? <>
     <div class="works-stage">
-      <span class="works-confetti confetti-one" aria-hidden="true"></span><span class="works-confetti confetti-two" aria-hidden="true"></span>
+      {corners.map(({ side, height, path }) => {
+        const print = `${sectionId}-${side}-hearts`;
+        return <svg class={`works-confetti works-confetti-${side}`} viewBox={`0 0 144 ${height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <pattern id={print} patternUnits="userSpaceOnUse" width="24" height="24">
+              <rect width="24" height="24" fill="currentColor" />
+              <use href="/img/icon/heart.svg#heart" transform="translate(6 7) scale(.35)" color="white" opacity=".32" />
+            </pattern>
+          </defs>
+          <path d={path} fill={`url(#${print})`} stroke="currentColor" stroke-width="6" stroke-linejoin="round" />
+        </svg>;
+      })}
       <div class="works-slides">
         {visible.map((work, index) => {
           const text = workText(work, lang);

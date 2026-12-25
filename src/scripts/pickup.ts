@@ -11,6 +11,8 @@ if (root && json) {
   const playButton = root.querySelector<HTMLButtonElement>('[data-video-open]')!;
   const poster = media.querySelector<HTMLImageElement>('.pickup-poster')!;
   const video = media.querySelector<HTMLVideoElement>('video')!;
+  const wipe = media.querySelector<HTMLElement>('.pickup-wipe')!;
+  const lastBand = wipe.lastElementChild as HTMLElement;
   const copy = root.querySelector<HTMLElement>('.pickup-copy-layout')!;
   const info = root.querySelector<HTMLElement>('.pickup-info')!;
   const intro = document.querySelector<HTMLDialogElement>('#pickup-introduction')!;
@@ -58,6 +60,42 @@ if (root && json) {
     status.textContent = item.status;
     old.replaceWith(status);
   };
+  // Hold the outgoing image or video until the paper fully covers it. Read the
+  // latest selection at that exact point so quick clicks cannot revive an old slide.
+  let displayed = active;
+  const paintMedia = () => {
+    if (displayed === active) return;
+    displayed = active;
+    const item = items[active];
+    poster.src = item.poster;
+    video.pause();
+    video.hidden = !item.video;
+    video.removeAttribute('src');
+    video.replaceChildren();
+    video.poster = item.poster;
+    if (item.video) video.src = item.video;
+    video.load();
+    if (item.video && !motion.matches && !document.hidden) video.play().catch(() => {});
+  };
+  const finishWipe = () => {
+    paintMedia();
+    delete wipe.dataset.phase;
+  };
+  const switchMedia = () => {
+    if (motion.matches || document.hidden || !lastBand.getAnimations) return finishWipe();
+    if (wipe.dataset.phase === 'cover') return;
+    wipe.dataset.phase = 'cover';
+    // Fall back to an instant swap if animation styles are unavailable.
+    if (!lastBand.getAnimations().length) finishWipe();
+  };
+  lastBand.addEventListener('animationend', event => {
+    if (event.animationName === 'pickup-cover' && wipe.dataset.phase === 'cover') {
+      paintMedia();
+      wipe.dataset.phase = 'reveal';
+    } else if (event.animationName === 'pickup-reveal' && wipe.dataset.phase === 'reveal') {
+      finishWipe();
+    }
+  });
   const select = (next: number, manual: boolean) => {
     const index = (next + items.length) % items.length;
     if (index !== active) {
@@ -66,16 +104,8 @@ if (root && json) {
       animations.forEach(animation => animation.cancel());
       root.dataset.pickupId = item.id;
       root.dataset.pickupMedia = item.video ? 'video' : 'image';
-      video.pause();
-      video.hidden = !item.video;
-      video.removeAttribute('src');
-      video.replaceChildren();
-      poster.src = item.poster;
+      switchMedia();
       root.querySelector<HTMLImageElement>('.pickup-note-film img')!.src = item.poster;
-      video.poster = item.poster;
-      if (item.video) video.src = item.video;
-      video.load();
-      if (item.video && !motion.matches && !document.hidden) video.play().catch(() => {});
       playButton.hidden = !item.video || !item.player;
       playButton.setAttribute('aria-label', item.mediaLabel);
       if (item.video && item.player) playButton.dataset.player = item.player;
@@ -98,9 +128,6 @@ if (root && json) {
       buttons.forEach((button,i) => { button.setAttribute('aria-pressed', String(i === active)); button.tabIndex = i === active ? 0 : -1; });
       root.dispatchEvent(new CustomEvent('pickupchange'));
       if (!motion.matches && typeof copy.animate === 'function') {
-        // Keep media planes stationary beneath the SVG clip. Animating the
-        // decoding video itself can expose an unclipped frame during a switch.
-        // Only the foreground copy needs an entrance animation.
         animations = [copy].map(element => {
           const animation = element.animate(
             [{ opacity: .25, translate: '0 8px' }, { opacity: 1, translate: '0 0' }],
@@ -133,9 +160,12 @@ if (root && json) {
     info.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') { hovered = false; schedule(); } });
     root.addEventListener('focusin', () => { focused = true; schedule(); });
     root.addEventListener('focusout', event => { focused = event.relatedTarget instanceof Node && root.contains(event.relatedTarget); schedule(); });
-    document.addEventListener('visibilitychange', schedule);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) finishWipe();
+      schedule();
+    });
     motion.addEventListener('change', () => {
-      if (motion.matches) { paused = true; animations.forEach(animation => animation.cancel()); }
+      if (motion.matches) { paused = true; finishWipe(); animations.forEach(animation => animation.cancel()); }
       renderPlayback(); schedule();
     });
     const checkView = () => { const bounds = root.getBoundingClientRect(); inView = bounds.bottom > 0 && bounds.top < window.innerHeight; schedule(); };

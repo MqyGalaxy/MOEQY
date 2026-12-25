@@ -5,8 +5,8 @@ import ts from 'typescript';
 import { parse } from 'yaml';
 import { Window } from 'happy-dom';
 const code=ts.transpileModule(fs.readFileSync('src/scripts/site.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
-function setup(file='dist/index.html', reducedMotion=false){
-  const window=new Window({url:'https://www.moeqy.com/',settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});
+function setup(file='dist/index.html', reducedMotion=false, hash=''){
+  const window=new Window({url:'https://www.moeqy.com/'+hash,settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});
   window.document.write(fs.readFileSync(file,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,''));
   if(reducedMotion){
     const matchMedia=window.matchMedia.bind(window);
@@ -79,6 +79,7 @@ test('Interest tabs switch one panel at a time, and support arrow/Home/End keys'
 });
 test('Interest collage keeps localized copy, artwork and focus together through rapid selection',()=>{
   const images=['moeqyGirlCat_','moeqyGirlGood_','moeqyGirlsmile_','moeqyGirlthinking_'];
+  const icons=[['comic','open-book'],['camcorder','notes'],['gamepad','pixel-heart'],['bulb','pencil']];
   for(const file of ['dist/index.html','dist/en/index.html','dist/ja/index.html']) for(const reducedMotion of [false,true]) {
     const w=setup(file,reducedMotion); const d=w.document;
     const tabs=[...d.querySelectorAll('.interest-tabs [role=tab]')];
@@ -92,6 +93,9 @@ test('Interest collage keeps localized copy, artwork and focus together through 
       assert.ok(visible[0].querySelector('p').textContent.length>10);
       assert.ok(visible[0].querySelector('.interest-art img').src.includes(images[index]));
       assert.equal(visible[0].querySelector('img').src,tabs[index].querySelector('img').src);
+      const stickers=[...visible[0].querySelectorAll('.interest-sticker use')].map(icon=>icon.getAttribute('href'));
+      assert.deepEqual(stickers,icons[index].map(icon=>`/img/icon/extensions.svg#icon-${icon}`));
+      assert.equal(tabs[index].querySelector('.interest-avatar use').getAttribute('href'),stickers[0]);
       assert.equal(d.activeElement,tabs[index]);
       assert.equal(tabs.filter(t=>t.tabIndex===0).length,1);
     }
@@ -183,9 +187,20 @@ test('Home notice follows studio visibility and dismissal is page-local',()=>{
     w.happyDOM.abort();
   }
 });
-test('Passport explains the original internal-only status',()=>{
-  const w=setup();const d=w.document;
-  d.querySelector('[data-account]').click();assert.equal(d.getElementById('account-dialog').open,true);
+test('Footers omit Passport and keep the localized privacy link text-only',()=>{
+  for(const prefix of ['', 'en/', 'ja/']){
+    const w=setup(`dist/${prefix}works/index.html`),footer=w.document.querySelector('.site-footer');
+    assert.equal(footer.querySelector('[data-account], a[href="#moeqy-account"]'),null);
+    const privacy=footer.querySelector('a.footer-privacy');
+    assert.equal(privacy.getAttribute('href'),`/${prefix}privacy/`);
+    assert.ok(privacy.textContent.trim());
+    assert.equal(privacy.childElementCount,0);
+    w.happyDOM.abort();
+  }
+});
+test('Passport deep link explains the original internal-only status',()=>{
+  const w=setup('dist/index.html',false,'#moeqy-account');const d=w.document;
+  assert.equal(d.getElementById('account-dialog').open,true);
   assert.match(d.getElementById('account-dialog').textContent,/内部测试/);
   d.getElementById('account-dialog').close();w.happyDOM.abort();
 });

@@ -72,14 +72,30 @@ test('All three languages expose complete directory and detail links without Jav
       const card=page(`[data-work-card="${work.id}"]`);
       assert.equal(card.find('.work-card-cover').attr('href'),detailHref);
       assert.equal(card.find('h3 a').attr('href'),detailHref);
+      assert.equal(card.find('.work-detail-link').attr('href'),detailHref);
+      assert.equal(card.find('.work-detail-link svg').length,0);
       assert.equal(card.find('.work-card-visit').attr('href'),href);
       const detail=load(fs.readFileSync(`dist/${prefix}works/${work.id}/index.html`,'utf8'));
       assert.equal(detail('h1').text(),workModule.workText(work,lang).title);
       assert.equal(detail('.work-detail-actions .pill-button').attr('href'),href);
-      assert.equal(detail('.work-detail-actions .work-detail-link').attr('href'),`/${prefix}works/`);
+      assert.equal(detail('.work-detail-actions a').length,1);
+      assert.equal(detail('.product-breadcrumb a').last().attr('href'),`/${prefix}works/`);
+      assert.equal(detail('.product-jump').attr('href'),'#product-description');
+      assert.equal(detail('.product-jump use').attr('href'),'/img/icon/library.svg#icon-window-down');
       assert.equal(detail('.article-meta time').length,0);
       assert.equal(detail('link[rel=canonical]').attr('href'),`https://www.moeqy.com${detailHref}`);
       assert.equal(detail('[data-work-panel]').length,0);
+      const related=detail('#related-works.works-directory');
+      assert.equal(related.find('.works-directory-heading a').attr('href'),`/${prefix}works/`);
+      assert.equal(related.find('[data-catalog-tools]').length,0);
+      const otherCards=page('[data-work-card]').not(`[data-work-card="${work.id}"]`).slice(0,2);
+      assert.equal(related.find('[data-work-card]').length,otherCards.length);
+      otherCards.each((_,el)=>{
+        const original=page(el);
+        const recommendation=related.find(`[data-work-card="${original.attr('data-work-card')}"]`);
+        assert.equal(recommendation.attr('class'),original.attr('class'));
+        assert.equal(recommendation.html(),original.html());
+      });
       const expected=load(bodies.workContent[work.id][lang]).text().replace(/\s+/g,'');
       assert.equal(detail('.product-story').text().replace(/\s+/g,''),expected);
     }

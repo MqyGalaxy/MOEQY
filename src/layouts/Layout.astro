@@ -115,7 +115,6 @@ const social = [ ['github', 'GitHub', 'https://github.com/MqyGalaxy'], ['mail', 
             <li><a href={link(lang, 'faq')}>{ui(lang, 'FAQ & Support', '常见问题与解答')}</a></li>
             <li><a href={link(lang, 'feedback')}>{ui(lang, 'Feedback', '反馈中心')}</a></li>
             <li><a href={link(lang, 'help/translate')}>{t.helpTranslate}</a></li>
-            <li><a href="#moeqy-account" data-account>{ui(lang, 'MOEQY Passport', 'MOEQY 通行证')}</a></li>
           </ul>
         </div>
         <div class="footer-group footer-connect">
@@ -127,7 +126,7 @@ const social = [ ['github', 'GitHub', 'https://github.com/MqyGalaxy'], ['mail', 
       </nav>
       <div class="footer-bottom">
         <div class="footer-legal"><p>{t.footer.content.text1}</p><span>{t.footer.copyright.text1} <span class="footer-powered">· {t.footer.copyright.text2} <a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a> {t.footer.copyright.text3}</span></span></div>
-        <a class="footer-privacy" href={link(lang, 'privacy')}>{t.footer.link.privacy} <Icon name="arrow" direction="up-right" /></a>
+        <a class="footer-privacy" href={link(lang, 'privacy')}>{t.footer.link.privacy}</a>
       </div>
     </footer>
     <a class="back-to-top" href="#top" aria-label={ui(lang, 'Back to top', '返回顶部')}>

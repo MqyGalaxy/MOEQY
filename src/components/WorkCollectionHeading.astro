@@ -1,0 +1,12 @@
+---
+import Icon from './Icon.astro';
+interface Props { id: string; eyebrow: string; title: string; }
+const { id, eyebrow, title } = Astro.props;
+---
+<div class="works-directory-heading">
+  <div>
+    <span data-original-font="body"><Icon name="heart" />{eyebrow}</span>
+    <h2 id={id}>{title}</h2>
+  </div>
+  <slot />
+</div>

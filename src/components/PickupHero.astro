@@ -25,10 +25,24 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
   <div class="pickup-video" data-video-surface data-curve={JSON.stringify(desktopCurve)} data-mobile-curve={JSON.stringify(mobileCurve)}>
     <img class="pickup-poster" src={first.poster} alt="" width="1600" height="900" fetchpriority="high" />
     <video autoplay muted loop playsinline preload="metadata" poster={first.poster} aria-hidden="true"><source src={first.video} type="video/webm" /></video>
+    <div class="pickup-wipe" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i>
+    </div>
     <span class="pickup-shade" aria-hidden="true"></span>
     <span class="pickup-video-shield" aria-hidden="true"></span>
     <span class="pickup-graphic" aria-hidden="true">
-      <span class="pickup-graphic-block"></span>
+      <svg class="pickup-graphic-block" viewBox="0 0 600 400" focusable="false">
+        <defs>
+          <pattern id="pickup-title-print" width="54" height="54" patternUnits="userSpaceOnUse">
+            <use href="/img/icon/heart.svg#heart" transform="translate(8 8) scale(.32)" color="white" opacity=".32" />
+            <circle cx="40" cy="40" r="2.8" fill="white" opacity=".42" />
+          </pattern>
+          <path id="pickup-title-mint" d="M-42 114 394 6 78 379Z" />
+          <path id="pickup-title-pink" d="M206 374 419 239 487 324Z" />
+        </defs>
+        <g color="#55c9c7"><use href="#pickup-title-mint" /><use href="#pickup-title-mint" fill="url(#pickup-title-print)" /></g>
+        <g color="#ff799c"><use href="#pickup-title-pink" /><use href="#pickup-title-pink" fill="url(#pickup-title-print)" /></g>
+      </svg>
       <span class="pickup-word pickup-word-echo"><span>PICK</span><span>UP</span></span>
       <span class="pickup-word pickup-word-main"><span>PICK</span><span>UP</span></span>
       <span class="pickup-graphic-caption"><b>01</b><span>MOEQY /<br />FEATURED WORK</span><i><Icon name="arrow" direction="up-right" /></i></span>
@@ -62,13 +76,13 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
     <span class="pickup-note pickup-note-empty" aria-hidden="true"><span class="pickup-note-heading"></span><span class="pickup-note-art"></span><span class="pickup-note-caption"></span></span>
     <a class="pickup-note pickup-note-story" href={eventLink} data-introduction-open aria-label={ui(lang, 'Read full introduction', '阅读完整活动介绍')} aria-haspopup="dialog" aria-controls="pickup-introduction">
       <span class="pickup-note-heading">STORY & NOTES</span>
-      <span class="pickup-note-art pickup-note-letter" aria-hidden="true"><b>Dear<br />you.</b><Icon name="mail" /><span class="pickup-note-corner"><Icon name="more" /></span></span>
+      <span class="pickup-note-art pickup-note-letter" aria-hidden="true"><b>Dear<br />you.</b><Icon name="mail" /><span class="pickup-note-corner"><Icon name="plus-bold" /></span></span>
       <span class="pickup-note-caption"><Icon name="info" /><span>{ui(lang, 'The full story', '阅读完整介绍')}</span><small>02</small></span>
     </a>
     <a class="pickup-note pickup-note-works" href="#works">
       <span class="pickup-note-heading">SELECTED WORKS</span>
-      <span class="pickup-note-art pickup-note-project" aria-hidden="true"><b>Made<br />with love.</b><Icon name="game" /><span class="pickup-note-corner"><Icon name="arrow" direction="up-right" /></span></span>
-      <span class="pickup-note-caption"><Icon name="game" /><span>{ui(lang, 'Explore my works', '探索我的作品')}</span><small>03</small></span>
+      <span class="pickup-note-art pickup-note-project" aria-hidden="true"><b>Made<br />with love.</b><Icon name="gamepad" /><span class="pickup-note-corner"><Icon name="arrow" direction="up-right" /></span></span>
+      <span class="pickup-note-caption"><Icon name="gamepad" /><span>{ui(lang, 'Explore my works', '探索我的作品')}</span><small>03</small></span>
     </a>
   </div>
   <div class="pickup-visual-change" data-pickup-controls hidden>

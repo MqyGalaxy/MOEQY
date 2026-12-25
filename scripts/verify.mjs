@@ -152,6 +152,8 @@ for(const prefix of ['', 'en/']){
   assert.equal(home('.pickup-summary').length,0);
   assert.equal(home('[data-introduction-open]').length,3);
   assert.equal(home('.pickup-note-board .pickup-note-works').attr('href'),'#works');
+  assert.equal(home('.pickup-note-letter .pickup-note-corner use').attr('href'),'/img/icon/extensions.svg#icon-plus-bold');
+  assert.equal(home('.pickup-note-project>.ui-icon use').attr('href'),'/img/icon/extensions.svg#icon-gamepad');
   assert.equal(home('.pickup-note-empty').attr('aria-hidden'),'true');
   assert.equal(home('.pickup-expand .ui-icon use[href="/img/icon/library.svg#icon-window-down"]').length,1);
   home('[data-introduction-open]').each((_,trigger) => assert.equal(home(trigger).attr('href'),home('.pickup-actions .feature-button').attr('href')));

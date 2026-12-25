@@ -161,9 +161,7 @@ notice?.querySelector('[data-dismiss-notice]')?.addEventListener('click', () => 
   invalidatePickupFit();
 });
 
-const account = document.querySelector<HTMLDialogElement>('#account-dialog');
-document.querySelectorAll('[data-account]').forEach(trigger => trigger.addEventListener('click', event => { event.preventDefault(); account?.showModal(); }));
-if (window.location.hash === '#moeqy-account') account?.showModal();
+if (window.location.hash === '#moeqy-account') document.querySelector<HTMLDialogElement>('#account-dialog')?.showModal();
 
 const topLink = document.querySelector<HTMLAnchorElement>('.back-to-top');
 const topLinkBoundary = document.querySelector<HTMLElement>(document.body.classList.contains('is-home') ? '.blog-banner' : '.site-footer');

@@ -119,6 +119,37 @@ test('Rapid visual switches leave background media stationary and cancel stale f
   assert.ok(s.animations.every(animation=>animation.cancelled));
   s.close();
 });
+test('PICK UP wipes hide the media swap, honor the latest selection and clear on motion or visibility changes',()=>{
+  const s=setup(),wipe=s.root.querySelector('.pickup-wipe'),last=wipe.lastElementChild;
+  const poster=s.root.querySelector('.pickup-poster'),video=s.root.querySelector('video');
+  // Simulate the browser's CSS timeline, including the end of the last staggered band.
+  last.getAnimations=()=>[{}];
+  const end=name=>last.dispatchEvent(Object.assign(new s.w.Event('animationend'),{animationName:name}));
+  s.visible(true);s.advance(10000);
+  assert.equal(wipe.dataset.phase,'cover');
+  assert.equal(poster.getAttribute('src'),s.items[0].poster);
+  assert.equal(video.hidden,false);
+  s.buttons[2].click();end('pickup-cover');
+  assert.equal(wipe.dataset.phase,'reveal');
+  assert.equal(poster.getAttribute('src'),s.items[2].poster);
+  assert.equal(video.hidden,true);
+  s.buttons[0].click();end('pickup-reveal');
+  assert.equal(wipe.dataset.phase,'cover');
+  end('pickup-cover');end('pickup-reveal');
+  assert.equal(wipe.dataset.phase,undefined);
+  assert.equal(video.hidden,false);
+  s.buttons[1].click();s.hidden(true);
+  assert.equal(wipe.dataset.phase,undefined);
+  assert.equal(poster.getAttribute('src'),s.items[1].poster);
+  s.hidden(false);s.buttons[2].click();
+  s.media.matches=true;s.media.dispatchEvent(new s.w.Event('change'));
+  assert.equal(wipe.dataset.phase,undefined);
+  assert.equal(poster.getAttribute('src'),s.items[2].poster);
+  s.buttons[0].click();end('pickup-cover');
+  assert.equal(wipe.dataset.phase,undefined);
+  assert.equal(video.hidden,false);
+  s.close();
+});
 test('PICK UP reduced motion starts paused; an open introduction keeps its content and returns focus',async()=>{
   const s=setup({lang:'en/',reduced:true});s.visible(true);s.advance(30000);assert.equal(s.active(),0);
   s.buttons[1].click();

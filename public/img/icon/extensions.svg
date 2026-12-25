@@ -1,6 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <!-- Supplemental local icons absent from iconfont project 2477100. -->
+  <symbol id="icon-grid" viewBox="0 0 24 24">
+    <g fill="currentColor">
+      <rect x="2" y="2" width="8.6" height="8.6" rx="2"/>
+      <rect x="13.4" y="2" width="8.6" height="8.6" rx="2"/>
+      <rect x="2" y="13.4" width="8.6" height="8.6" rx="2"/>
+      <rect x="13.4" y="13.4" width="8.6" height="8.6" rx="2"/>
+    </g>
+  </symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+      <circle cx="10" cy="10" r="7.2"/>
+      <path d="M15.3 15.3 21.5 21.5"/>
+    </g>
+  </symbol>
+  <symbol id="icon-sort" viewBox="0 0 24 24">
+    <path d="M3 5h10M3 11h7M3 17h4M17.5 4v16M13.5 16l4 4 4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
   <symbol id="icon-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="icon-plus-bold" viewBox="0 0 24 24">
+    <path d="M5 12h14M12 5v14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="icon-comic" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 1.8c6.6 0 11.5 3.9 11.5 9.4S18.6 20.5 12 20.5l-1.8-.1-5.4 2.3c-.7.3-1.2-.2-1-.9l1-3.4C2 16.8.5 14.2.5 11.2.5 5.7 5.4 1.8 12 1.8Z"/>
+    <path d="m12 5.6 1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6Z" fill="white" stroke="white" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="icon-open-book" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M1 5Q6 2 11.2 5.2v15.5Q6 17.5 1 20ZM23 5Q18 2 12.8 5.2v15.5Q18 17.5 23 20Z"/>
+    <path fill="none" stroke="var(--icon-detail, white)" stroke-width="1.5" stroke-linecap="round" d="M4 8q2-1 4.5 0M4 12q2-1 4.5 0M20 8q-2-1-4.5 0M20 12q-2-1-4.5 0"/>
+  </symbol>
+  <symbol id="icon-camcorder" viewBox="0 0 24 24">
+    <rect x=".6" y="4" width="16.1" height="16" rx="3.6" fill="currentColor"/>
+    <path d="m18.2 9 3.9-2.9q1.4-.9 1.4 1v9.8q0 1.9-1.4 1L18.2 15Z" fill="currentColor"/>
+    <path d="M7 8.5v7l5.5-3.5Z" fill="white" stroke="white" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="icon-notes" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M7 5.5Q7 4 8.5 3.8L20 1.5q1.5-.3 1.5 1.2v13.6c0 4.4-8 5.4-8 1.1 0-2.5 2.8-4.1 5.4-3.6V7L9.6 8.9v10c0 4.4-8 5.4-8 1.1 0-2.5 2.8-4.1 5.4-3.6Z"/>
+  </symbol>
+  <symbol id="icon-pixel-heart" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M1 6h2V4h2V2h5v2h4V2h5v2h2v2h2v7h-2v2h-2v2h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5v-2H3v-2H1Z"/>
+    <path fill="white" d="M5 7h2V5h3v2H7v3H5Z"/>
+  </symbol>
+  <symbol id="icon-bulb" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M8 17.5c0-3-3.3-3.8-3.3-8.2a7.3 7.3 0 1 1 14.6 0c0 4.4-3.3 5.2-3.3 8.2ZM8.3 19.3h7.4a3.7 3.7 0 0 1-7.4 0Z"/>
+    <path d="m9.4 9.6 2.6 2.5 2.6-2.5M12 12v5.5" stroke="white" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M1.3 5.3 2.6 6M1 12l1.5-.4M22.7 5.3 21.4 6M23 12l-1.5-.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="icon-pencil" viewBox="0 0 24 24">
+    <path fill="currentColor" d="m3 14 11-11 7 7-11 11-8.5 1.5ZM15.4 1.6q2-2 4 0l3 3q2 2 0 4l-.3.3-7-7Z"/>
+    <path fill="white" d="m5 16 3 3-3.8.8Z"/>
+  </symbol>
+  <symbol id="icon-gamepad" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M7 3.4C9 3.4 10 4 12 4S15 3.4 17 3.4C20 3.4 21.5 6 22.1 9L23.5 16C24.4 20.6 20.5 22.5 17.7 19.7L15.6 17.6H8.4L6.3 19.7C3.5 22.5-.4 20.6.5 16L1.9 9C2.5 6 4 3.4 7 3.4Z"/>
+    <path d="M4.7 10.8h5M7.2 8.3v5" fill="none" stroke="var(--icon-detail, white)" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="15.4" cy="12.3" r="1.45" fill="var(--icon-detail, white)"/>
+    <circle cx="18.4" cy="9.3" r="1.45" fill="var(--icon-detail, white)"/>
+  </symbol>
   <!-- Preserve the original diagonal arrow's uninterrupted stem and square ends. -->
   <symbol id="icon-arrow-up-right" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
   <!-- A rounded heart with a deep notch and a directional lower point. -->
