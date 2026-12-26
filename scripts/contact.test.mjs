@@ -21,41 +21,65 @@ const compile = (file, dependencies = {}) => {
 const config = compile('src/lib/contact.ts');
 const htmlHelpers = compile('src/lib/contact-html.ts', { cheerio: { load }, './contact': config });
 
-test('Published pages, scripts and public data contain no exposed site email', () => {
-  for (const file of walk('dist').filter(file => /\.(?:html|js|mjs|json|xml|txt|map|css|svg)$/i.test(file))) {
-    const text = read(file);
-    assert.doesNotMatch(text, /mail(?:@|#|%40|&#0*64;|&#x0*40;|&commat;)moeqy\.com/i, file);
-    if (!file.endsWith('.html')) continue;
-    const $ = load(text);
-    assert.doesNotMatch($.text(), /mail[@#]moeqy\.com/i, file);
-    assert.equal($('a[href^="mailto:"]').length, 0, file);
-    if (file.includes(path.join('img', 'icon'))) continue; // Bundled icon catalogue has no site layout.
+const mailto = 'mailto:' + address;
+
+test('Native email links are present before scripts run, separate from footer navigation', () => {
+  const pages = walk('dist').filter(file => file.endsWith('.html') && !file.includes(path.join('img', 'icon')));
+  assert.ok(pages.length);
+  for (const file of pages) {
+    const $ = load(read(file));
     const lang = $('html').attr('lang');
-    const prefix = lang === 'zh-CN' ? '' : `${lang}/`;
-    assert.equal($('.footer-contact').text().trim(), 'Contact Us', file);
-    assert.equal($('.footer-contact').attr('href'), `/${prefix}about/#contact-us`, file);
-    assert.equal($('.footer-contact').attr('target'), undefined, file);
-    $('a[data-email]').each((_, el) => {
-      assert.equal(Buffer.from($(el).attr('data-email'), 'base64').toString(), address, file);
-      assert.equal($(el).attr('href'), `/${prefix}about/#contact-us`, file);
-      assert.ok($(el).attr('aria-label'), file);
+    const prefix = lang === 'zh-CN' ? '' : lang + '/';
+    const footer = $('.footer-contact');
+    assert.equal(footer.text().trim(), 'Contact Us', file);
+    assert.equal(footer.attr('href'), '/' + prefix + 'about/#contact-us', file);
+    assert.equal(footer.attr('target'), undefined, file);
+    assert.equal($('[data-email], .footer-contact svg').length, 0, file);
+    assert.doesNotMatch($.text(), /mail#moeqy\.com/i, file);
+    assert.ok(!$('meta[name="description"]').attr('content')?.includes(address), file);
+    assert.ok(!$('.news-row').text().includes(address), file);
+    for (const area of ['.side-nav', '#site-menu', '.site-footer']) {
+      const icon = $(area).find('use[href$="#icon-youxiang"]').closest('a');
+      assert.equal(icon.length, 1, file);
+      assert.equal(icon.attr('href'), mailto, file);
+      assert.ok(icon.attr('aria-label'), file);
+    }
+    $('a[href^="mailto:"]').each((_, el) => {
+      assert.equal($(el).attr('href'), mailto, file);
       assert.equal($(el).attr('target'), undefined, file);
+      if ($(el).parents('main').length) assert.ok($(el).text().includes(address), file);
     });
   }
 });
 
-test('All six contact modules have one anchor, four intact channels and a no-script fallback', () => {
-  for (const [prefix, label] of languages) for (const route of ['about', 'help/translate']) {
+test('Feedback, FAQ, privacy and archived articles show the working recipient in context', () => {
+  for (const [prefix] of languages) {
+    for (const [route, scope] of [['feedback', '.feedback-links'], ['faq', '.faq-answer'], ['privacy', 'article.prose']]) {
+      const $ = load(read('dist/' + prefix + route + '/index.html'));
+      const email = $(scope).find('a[href="' + mailto + '"]');
+      assert.equal(email.length, 1, prefix + route);
+      assert.equal(email.parents('[hidden]').length, 0);
+      assert.equal((route === 'feedback' ? email.find('.email-address') : email).text(), address);
+    }
+  }
+  for (const prefix of ['', 'en/']) {
+    for (const [post, count] of [['gonggao/20220325', 2], ['gonggao/20250708', 1], ['news/20250708', 1]]) {
+      const $ = load(read('dist/' + prefix + post + '/post-1/index.html'));
+      assert.equal($('article.prose a[href="' + mailto + '"]').length, count);
+    }
+  }
+});
+
+test('All six contact modules preserve social accounts and display the email address', () => {
+  for (const [prefix] of languages) for (const route of ['about', 'help/translate']) {
     const $ = load(read(`dist/${prefix}${route}/index.html`));
     assert.equal($('#contact-us').length, 1);
     assert.equal($('#contact-heading').length, 1);
     assert.equal($('.about-contact').length, 0);
-    assert.equal($('.contact-links a').length, 4);
-    assert.deepEqual($('.contact-links a:not([data-email])').map((_, el) => $(el).attr('href')).get(), [
-      'https://github.com/MqyGalaxy', 'https://space.bilibili.com/147114872', 'https://music.163.com/#/user/home?id=431446496',
+    assert.deepEqual($('.contact-links a').map((_, el) => $(el).attr('href')).get(), [
+      'https://github.com/MqyGalaxy', mailto, 'https://space.bilibili.com/147114872', 'https://music.163.com/#/user/home?id=431446496',
     ]);
-    assert.equal($('.contact-links [data-email]').text(), `Email${label}`);
-    assert.ok($('.contact-section noscript').html().includes('GitHub'));
+    assert.equal($('.contact-link-email .email-address').text(), address);
     assert.equal($('.contact-decoration').attr('aria-hidden'), 'true');
   }
   // Preserve Japanese copy after the original contact block, and all other prose.
@@ -65,21 +89,21 @@ test('All six contact modules have one anchor, four intact channels and a no-scr
     expected('.about-contact').parent().remove();
     $('.contact-section').remove();
     const clean = text => text.replace(/\s+/g, '');
-    assert.equal(clean($('article.prose').text()), clean(expected.text().replaceAll(address, 'メールを送る')));
+    assert.equal(clean($('article.prose').text()), clean(expected.text()));
   }
 });
 
-test('Render-time protection preserves structure, literal markup, unrelated links and source order', () => {
+test('Legacy address conversion preserves structure, literal markup, unrelated links and source order', () => {
   const input = '<p>A &lt;b&gt; &amp; mail#moeqy.com <code>mail@moeqy.com</code> (please replace # with @)</p><a href="mailto:mail@moeqy.com">Email</a><a href="https://example.com">keep me</a>';
-  const output = htmlHelpers.protectContactHtml(input, 'en');
+  const output = htmlHelpers.linkContactEmail(input);
   const $ = load(output);
-  assert.equal($('[data-email]').length, 3);
+  assert.equal($('[href^="mailto:"]').length, 3);
   assert.equal($('a a').length, 0);
   assert.equal($('b').length, 0);
-  assert.equal($('p').text(), 'A <b> & Send an email Send an email');
-  assert.equal($('code [data-email]').length, 1);
+  assert.equal($('p').text(), 'A <b> & mail@moeqy.com mail@moeqy.com');
+  assert.equal($('code a').length, 1);
   assert.equal($('a[href="https://example.com"]').text(), 'keep me');
-  assert.equal(htmlHelpers.protectContactHtml(output, 'en'), output);
+  assert.equal(htmlHelpers.linkContactEmail(output), output);
   const parts = htmlHelpers.documentContactParts('<p>before</p><div class="layout-1"><div>title</div><p class="about-contact">old</p></div><p>after</p>');
   assert.deepEqual(Array.from(parts), ['<p>before</p>', '<p>after</p>']);
 });
@@ -88,47 +112,27 @@ const siteCode = ts.transpileModule(read('src/scripts/site.ts'), { compilerOptio
 function setup(prefix) {
   const w = new Window({ url: `https://www.moeqy.com/${prefix}about/`, settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, disableIframePageLoading: true } });
   w.document.write(read(`dist/${prefix}about/index.html`).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ''));
-  const navigations = [];
-  w.location.assign = url => navigations.push(url);
   w.eval(siteCode);
-  return { w, navigations };
+  return w;
 }
 
-test('Nested icon clicks and repeated activations open mail without exposing the address in the DOM', () => {
-  for (const [prefix] of languages) {
-    const { w, navigations } = setup(prefix);
-    for (const selector of ['.side-nav', '#site-menu', '.site-footer', '.contact-section']) {
-      const anchor = w.document.querySelector(`${selector} a[data-email]`);
-      for (let i = 0; i < 2; i++) {
-        const event = new w.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: i });
-        anchor.querySelector('use').dispatchEvent(event);
-        assert.equal(event.defaultPrevented, true);
-        assert.equal(navigations.at(-1), `mailto:${address}`);
+test('Site scripts leave mouse and keyboard-generated clicks to the browser', () => {
+  for (const [prefix, label] of languages) {
+    const w = setup(prefix);
+    try {
+      for (const selector of ['.side-nav', '#site-menu', '.site-footer', '.contact-section']) {
+        const anchor = w.document.querySelector(selector + ' a[href^="mailto:"]');
+        if (selector !== '.contact-section') assert.equal(anchor.getAttribute('aria-label'), label);
+        assert.equal(anchor.tabIndex, 0);
+        for (const detail of [0, 1]) {
+          const event = new w.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail });
+          (detail ? anchor.querySelector('use') : anchor).dispatchEvent(event);
+          assert.equal(event.defaultPrevented, false);
+          assert.equal(anchor.getAttribute('href'), mailto);
+        }
       }
-      assert.equal(anchor.getAttribute('href'), `/${prefix}about/#contact-us`);
-      assert.equal(anchor.tabIndex, 0); // Native anchors support keyboard activation.
+    } finally {
+      w.happyDOM.abort();
     }
-    assert.equal(navigations.length, 8);
-    assert.doesNotMatch(w.document.documentElement.outerHTML, /mail[@#]moeqy\.com/);
-    w.happyDOM.abort();
   }
-});
-
-test('Bad encodings, unsafe destinations and unavailable mail handlers retain the native fallback', () => {
-  const { w, navigations } = setup('ja/');
-  const anchor = w.document.querySelector('.contact-section [data-email]');
-  for (const value of ['?', '', Buffer.from('javascript:alert(1)').toString('base64'), Buffer.from('a@b.com?bcc=other@example.com').toString('base64')]) {
-    anchor.dataset.email = value;
-    const event = new w.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-    anchor.dispatchEvent(event);
-    assert.equal(event.defaultPrevented, false);
-  }
-  assert.equal(navigations.length, 0);
-  anchor.dataset.email = config.encodedEmail;
-  w.location.assign = () => { throw new Error('No handler'); };
-  const event = new w.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-  anchor.dispatchEvent(event);
-  assert.equal(event.defaultPrevented, false);
-  assert.equal(anchor.getAttribute('href'), '/ja/about/#contact-us');
-  w.happyDOM.abort();
 });

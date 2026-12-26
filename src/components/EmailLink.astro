@@ -1,7 +1,15 @@
 ---
-import type { Lang } from '../lib/content';
-import { contactCopy, contactHref, encodedEmail } from '../lib/contact';
-interface Props { lang: Lang; class?: string; title?: string; }
-const { lang, class: className, title } = Astro.props;
+import { emailAddress, mailto } from '../lib/contact';
+interface Props { class?: string; }
+const { class: className } = Astro.props;
 ---
-<a class={className} href={contactHref(lang)} data-email={encodedEmail} aria-label={contactCopy[lang].send} title={title}><slot /></a>
+<a class={className} href={mailto}>
+  <slot name="icon" />
+  <span class:list={[{ 'contact-copy': Astro.slots.has('icon') }]}>
+    <slot />
+    <span class="email-address" data-original-font="body">{emailAddress}</span>
+  </span>
+</a>
+<style>
+  .email-address { user-select: all; overflow-wrap: anywhere; }
+</style>

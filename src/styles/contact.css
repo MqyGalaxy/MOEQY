@@ -34,10 +34,13 @@
 .contact-section a.contact-link:hover, .contact-section a.contact-link:focus-visible { color: white; text-decoration: none; transform: translateY(-3px); }
 .contact-link:hover::before, .contact-link:focus-visible::before { transform: scale(8); }
 .contact-section a.contact-link:focus-visible { outline: 3px solid var(--contact-color); outline-offset: 5px; }
-.contact-section .contact-fallback { margin: 20px 0 0; font-size: 13px; color: var(--muted); }
 @media (max-width: 900px) {
   .contact-links { gap: 18px; }
   .contact-section a.contact-link { gap: 14px; padding-inline: 20px; }
+}
+@media (min-width: 601px) and (max-width: 680px), (max-width: 350px) {
+  .contact-section a.contact-link-email { gap: 10px; padding-inline: 12px; }
+  .contact-link-email .contact-copy > .email-address { font-size: 16px; }
 }
 @media (max-width: 600px) {
   .contact-links { grid-template-columns: minmax(0, 1fr); gap: 16px; }
