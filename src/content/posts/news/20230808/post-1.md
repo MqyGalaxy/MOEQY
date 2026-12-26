@@ -1,4 +1,6 @@
 ---
+coverIllustration: language
+coverTone: aqua
 title: MOEQY Internationalization
 date: 2023/08/08 11:29:00
 lang: en

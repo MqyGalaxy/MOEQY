@@ -1,4 +1,5 @@
 ---
+cover: /images/moeqy-logo.png
 title: 我们的全新LOGO
 date: 2023/11/10 03:30:00
 lang: zh-CN

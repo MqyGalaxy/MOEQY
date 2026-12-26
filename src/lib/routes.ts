@@ -53,6 +53,8 @@ export function archiveData(route: Route) {
   }
   if (tag) list = list.filter(p => p.tags.includes(tag));
   if (period) list = list.filter(p => p.date.startsWith(period[1]+(period[2] ? '-'+period[2] : '')));
+  // Stable sort a filtered copy before pagination. Latest-news feeds stay chronological.
+  list.sort((a, b) => Number(b.pinned) - Number(a.pinned));
   const count = list.length;
   const pageSize = slug === 'pages' ? Math.max(1,count) : slug.startsWith('archives') || slug.startsWith('tags') ? 6 : 10;
   const totalPages = Math.max(1, Math.ceil(count/pageSize));

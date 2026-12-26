@@ -1,0 +1,21 @@
+/* Shared by published articles, the insertion dialog and the sandbox preview. */
+.article-action .article-button {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 26px;
+  box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; padding: 12px 24px; vertical-align: top;
+  color: white; background: var(--blue, #45b9c8); border-radius: 99px;
+  font-size: 15px; font-weight: 700; line-height: 1.6; text-decoration: none;
+  transition: transform .4s var(--ease, cubic-bezier(.22,1,.36,1));
+  &::before {
+    content: ''; position: absolute; z-index: -1; width: 90px; height: 90px;
+    top: -62px; left: -32px; border-radius: 50%; background: #69cec8; transition: transform .46s var(--ease, cubic-bezier(.22,1,.36,1));
+  }
+  &::after {
+    content: ''; flex: none; width: 13px; height: 13px; background: currentColor;
+    clip-path: polygon(0 0,100% 0,100% 100%,80% 100%,80% 34%,14% 100%,0 86%,66% 20%,0 20%);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover { transform: translateY(-4px); }
+    &:hover::before { transform: scale(7); }
+  }
+}

@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Landscape vignettes for the language selector. The left edge fades into the card. -->
+  <defs>
+    <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".7"/></linearGradient>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".36" stop-color="white" stop-opacity=".16"/><stop offset=".64" stop-color="white"/></linearGradient>
+    <mask id="wash"><rect width="360" height="180" fill="url(#fade)"/></mask>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+    <path id="bird" d="M0 0Q6-1 9 4Q10-2 18-4Q11 0 10 7Q5 1 0 0" fill="currentColor"/>
+    <g id="flock"><use href="#bird"/><use href="#bird" transform="translate(-17 14) scale(.65)"/><use href="#bird" transform="translate(14 12) scale(.48)"/></g>
+    <g id="pine" fill="currentColor">
+      <path d="M0 0-2-21-4-20-1-26-1-35 0-43 1-29 5-27 1-26 2 0Z"/>
+      <path d="M0-49-6-38-2-39-8-32-3-32-12-24-4-26-11-19-7-20-15-12-5-15-11-8-2-11-2-6 1-10 12-8 6-15 14-13 5-21 11-19 4-25 10-24 3-32 8-30 2-39 6-38Z"/>
+    </g>
+    <g id="forest" fill="currentColor"><use href="#pine" transform="translate(-21 3) scale(.6)"/><use href="#pine" transform="translate(-10 2) scale(.84)"/><use href="#pine"/><use href="#pine" transform="translate(8 4) scale(.64)"/><use href="#pine" transform="translate(17 9) scale(1.04)"/><use href="#pine" transform="translate(26 6) scale(.69)"/></g>
+    <g id="mountains">
+      <path fill="#b9dcd1" d="M0 124Q41 76 73 96L99 92 122 98 136 94 153 79 162 77 177 60 184 56 198 72 203 70 220 85 247 78 252 68 269 75 292 64 316 73 349 47 360 53V180H0Z"/>
+      <path fill="#92c5b7" d="M0 142L39 106 101 124 134 108 147 111 161 105 177 88 188 94 209 78 218 76 226 67 239 74 245 81 277 102 315 80 327 89 336 82 360 71V180H0Z"/>
+      <path fill="#76b2a7" d="M0 158L75 126 119 137 149 130 173 115 195 102 201 103 215 94 223 95 235 104 254 114 282 104 301 117 338 92 360 96V180H0Z"/>
+      <path fill="url(#mist)" d="M0 77H360V156H0Z"/>
+      <path fill="#519a8d" d="M0 163Q65 134 87 137L132 147 158 142 196 129 206 129 231 115 243 120 253 118 268 106 295 112 323 91 331 91 351 77 360 76V180H0Z"/>
+      <path fill="#dbefdf" d="M52 144Q125 123 209 137T360 102V180H0Z" opacity=".45"/>
+      <path fill="#3c857b" d="M82 180L114 164 142 158 160 159 187 150 199 151 220 145 246 133 260 135 281 126 301 137 337 129 360 118V180Z"/>
+    </g>
+    <g id="tier">
+      <path fill="#345e59" d="M-15 0H15V13H-15Z"/>
+      <path stroke="#d6d8aa" stroke-width="2" d="M-11 5v6m5-6v6m6-6v6m6-6v6m5-6v6"/>
+      <path fill="#174f50" d="M-31-4Q-18 0-8-10L0-11 8-10Q18 0 31-4L26 1Q16 4 0 4T-26 1Z"/>
+      <path fill="#5c9182" d="M-31-4Q-18 1-8-10H0L-7-2Q-16 2-26-1Z"/>
+      <path fill="none" stroke="#f1c98a" stroke-width=".9" d="M-31-4Q-20 2 0 0T31-4"/>
+      <path stroke="#234e4e" d="M-20 13H20M-19 10V14M19 10V14"/>
+    </g>
+    <g id="tower">
+      <path d="M-11 57V0H11V57Z" fill="#2b6660"/>
+      <path d="M-5 51V4H4V51Z" fill="#d2aa72"/>
+      <path d="M0-25V-9" stroke="#1e5658" stroke-width="2"/><circle cy="-21" r="2.4" fill="#275452"/>
+      <path d="M-20-3Q-7-4 0-16Q7-4 20-3" fill="#154a4d"/>
+      <use href="#tier" transform="scale(.74)"/><use href="#tier" transform="translate(0 13) scale(.85)"/>
+      <use href="#tier" transform="translate(0 28) scale(.96)"/><use href="#tier" transform="translate(0 45) scale(1.16)"/>
+      <path fill="#205956" d="M-24 60-17 56H17L24 60V65H-24Z"/>
+    </g>
+    <g id="clouds" fill="white">
+      <path d="M66 78q14-8 36-8 6-9 22-5 25-27 57-4 13-4 24 6 15-1 28 8Z"/>
+      <path d="M198 41q10-6 23-4 5-9 17-5 21-18 37 1 17-1 23 8Z"/>
+      <path d="M286 66q5-5 17-4 9-8 16-6 16-18 31-5l10-4v19Z"/>
+    </g>
+  </defs>
+  <symbol id="hills" viewBox="0 0 240 130">
+    <g opacity=".48" transform="translate(-88 -30)"><use href="#mountains"/></g>
+    <g fill="none" stroke="#428c7b" stroke-linecap="round" stroke-width="1.4">
+      <path stroke-dasharray="4 5" d="M10 96C82 89 96 16 57 35S91 94 161 34"/>
+      <path d="m139 25 59-17-22 44-13-15-3 13-5-17Z" fill="#ebf6ee"/>
+      <path d="m155 33 43-25-35 29 13 15" fill="#8fcbb5"/>
+    </g>
+  </symbol>
+  <symbol id="zh-CN" viewBox="0 0 360 180">
+    <g mask="url(#wash)">
+      <circle cx="233" cy="46" r="22" fill="#f9b989"/>
+      <use href="#clouds" opacity=".6"/>
+      <use href="#mountains"/>
+      <use href="#tower" transform="translate(287 57) scale(.91)"/>
+      <g color="#43897a"><use href="#forest" transform="translate(261 132) scale(.45)"/><use href="#forest" transform="translate(320 121) scale(.74)"/></g>
+      <path fill="#286e66" d="M109 180Q159 158 195 159L225 152 251 144 258 137 265 120 283 114 305 110 311 105 329 112 360 89V180Z"/>
+      <path fill="#194e4c" d="M196 180Q227 161 246 162L282 151 300 150 311 137 317 138 331 119 338 122 360 113V180Z"/>
+      <g color="#174c4b"><use href="#forest" transform="translate(344 140) scale(1.34)"/><use href="#forest" transform="translate(301 164) scale(.6)"/><use href="#forest" transform="translate(252 177) scale(.5)"/></g>
+      <path fill="url(#mist)" d="M0 111H360V190H0Z" opacity=".57"/>
+      <use href="#flock" transform="translate(167 32) scale(.74)" color="#30625e"/>
+    </g>
+  </symbol>
+  <defs>
+    <pattern id="windows" width="6" height="13" patternUnits="userSpaceOnUse">
+      <path fill="#36618a" d="M1 12V3L3 1 5 3V12Z"/><path stroke="#80abc8" d="M3 4V12"/>
+    </pattern>
+    <g id="westminster">
+      <path fill="#4b7ba4" d="M0 0h103v47H0z"/>
+      <path fill="url(#windows)" d="M0 7h103v38H0z"/>
+      <path stroke="#accbdc" d="M0 6H103M0 22H103M0 35H103"/>
+      <path stroke="#4978a3" stroke-width="3" stroke-dasharray="2 7" d="M0-3H103"/>
+      <path fill="#345d87" d="M19 41V-6l3-9 2 7h5l3-11 2 12V41Zm54 0V-6l3-9 2 7h5l3-11 2 12V41Z"/>
+      <path stroke="#82a9bf" stroke-width="2" d="M24 0V33M29 0V33M78 0V33M83 0V33"/>
+    </g>
+    <g id="ben">
+      <path fill="#315782" d="M-15 0H15V78H-15Z"/>
+      <path fill="#7ea2bd" d="M-15 0H-7V78H-15Z"/>
+      <path fill="#5682aa" d="M-7 0H13V78H-7Z"/>
+      <path d="M-12 18V74M-9 18V74M-4 18V74M0 18V74M4 18V74M8 18V74M12 18V74" stroke="#2d577d" stroke-width="2"/>
+      <path d="M-17-12H17V15H-17Z" fill="#34577d"/>
+      <path fill="#6f97ae" d="M-16-10H-7V13H-16Z"/>
+      <circle cx="4" cy="1" r="9.4" fill="#fff5d9" stroke="#e1af76" stroke-width="1.3"/>
+      <ellipse cx="-12" cy="1" rx="3" ry="9" fill="#f6e7cd"/>
+      <path d="M4-6V1L9 4" stroke="#284b6b" stroke-width="1.6" fill="none"/>
+      <path fill="#325780" d="M-17-13V-20L-10-31V-37L-6-40 0-63 6-40 10-37V-31L17-20V-13Z"/>
+      <path fill="#6e99b5" d="M-17-20L-10-31V-37L-6-40 0-63-3-38V-31L-7-20Z"/>
+      <path d="M-17-14H17M-17-19H17M-10-32H10M-10-37H10M-17 15H17M-15 37H15M-15 64H15" stroke="#e8bc82" stroke-width="1.8"/>
+      <path d="M-17-13V-26M17-13V-26M0-57V-72M-9-36V-44M9-36V-44" stroke="#335579" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <symbol id="en" viewBox="0 0 360 180">
+    <g mask="url(#wash)">
+      <circle cx="219" cy="66" r="26" fill="#ffdfb3"/>
+      <use href="#clouds" opacity=".82"/>
+      <path fill="#b0cfe3" d="M94 146V96H118L122 84 129 96H162V87H172V100H188V93H199V89H205V78L209 69 215 78V100H231V85H245V97H265V112H302V87H336V74H350V91H360V151Z"/>
+      <g transform="translate(162 110)" stroke="#6695bb" fill="none">
+        <circle r="44" stroke-width="2"/><circle r="44" stroke-dasharray="2 9.5" stroke-width="5"/>
+        <path stroke-width=".7" d="M0 44V-44M44 0H-44M-31-31 31 31M-31 31 31-31M-15-41 15 41M-15 41 15-41M-41 15 41-15M-41-15 41 15"/>
+        <path d="M-9 36 0 0 10 36" stroke-width="3"/>
+      </g>
+      <use href="#westminster" transform="translate(160 112) scale(.85)"/>
+      <use href="#westminster" transform="translate(279 96)"/>
+      <use href="#ben" transform="translate(271 78) scale(.9)"/>
+      <path d="M30 142H360V180H30Z" fill="#86b3d2"/>
+      <path fill="#bdd9e7" d="M124 149H351L222 154H149L261 156 198 162 283 170H136Z"/>
+      <path d="M99 142 360 128V142Q316 129 293 157H281Q251 138 223 156H213Q181 144 166 157H157Q148 150 99 151Z" fill="#30597c"/>
+      <path d="M113 142 360 129M169 140V129M216 138V125M286 134V118M346 130V111" stroke="#34587d" stroke-width="2"/>
+      <path d="M169 129h1m45-4h2m67-7h4m56-7h4" stroke="#2c537b" stroke-width="4"/>
+      <path d="M133 169h42m21-4h41m102-3h14m-112 10h33m24 1h19m-34-8h15" stroke="white" opacity=".66" stroke-width="2"/>
+      <use href="#flock" transform="translate(184 35) scale(.84)" color="#345780"/>
+    </g>
+  </symbol>
+  <defs>
+    <g id="bloom">
+      <path fill="currentColor" d="M0 0Q-6-6 0-10Q6-6 0 0Q4-8 10-3Q9 3 0 0Q9 1 6 8Q0 9 0 0Q-1 10-7 8Q-8 1 0 0Q-10 3-10-4Q-4-7 0 0"/>
+      <circle r="2.3" fill="#ec8397"/>
+      <circle r="1.2" fill="#fff2d5"/>
+    </g>
+    <g id="blossoms">
+      <g color="#ef9fb2"><use href="#bloom"/><use href="#bloom" x="-10" y="-4"/><use href="#bloom" x="11" y="-6"/><use href="#bloom" y="10"/></g>
+      <g color="#ffc6d3"><use href="#bloom" x="16" y="6"/><use href="#bloom" x="5" y="-14"/><use href="#bloom" x="-17" y="8"/></g>
+      <g color="#ffeaeb"><use href="#bloom" x="-4" y="2"/><use href="#bloom" x="16" y="-9"/></g>
+    </g>
+  </defs>
+  <symbol id="ja" viewBox="0 0 360 180">
+    <g mask="url(#wash)">
+      <circle cx="203" cy="53" r="22" fill="#f49899"/>
+      <use href="#clouds" opacity=".67"/>
+      <path fill="#b997bb" d="M68 141Q188 113 237 63L245 62 253 63 262 62Q296 100 360 120V167H68Z"/>
+      <path fill="#967da2" d="M217 129L246 85 239 110 251 78 256 70 260 75 262 62Q296 100 360 120V142Z"/>
+      <path fill="#fff6f6" d="M204 89Q224 76 237 63L245 62 253 63 262 62Q278 80 305 95L277 84 282 91 266 79 267 83 256 75 249 87 249 79 236 91 240 80 220 92 225 83Z"/>
+      <path fill="#f1c0ce" d="M83 129 172 116 199 109 242 118 276 115 312 106 360 113V156H89Z"/>
+      <path fill="#ac7396" d="M72 140 120 122 159 127 179 122 210 128 230 137 275 127 301 121 324 125 354 116 360 118V157H72Z"/>
+      <path fill="#e2a8bb" d="M0 139H360V180H0Z"/>
+      <path fill="#ffe1df" d="M78 139H339L189 145 293 150 229 154 264 158 197 159 222 167 174 170 172 176 144 180H0Z"/>
+      <path d="M363 0Q342 18 324 25L288 32M337 19Q333 45 300 58M357 52 331 68 316 90" fill="none" stroke="#925675" stroke-width="4"/>
+      <path d="M363 4 335 23 322 50M364 51 330 68" fill="none" stroke="#925675" stroke-width="7"/>
+      <use href="#blossoms" transform="translate(343 4) scale(1.5)"/>
+      <use href="#blossoms" transform="translate(323 25) scale(.85)"/>
+      <use href="#blossoms" transform="translate(355 40) scale(1.1)"/>
+      <use href="#blossoms" transform="translate(290 29) scale(.7)"/>
+      <use href="#blossoms" transform="translate(308 55) scale(.6)"/>
+      <use href="#blossoms" transform="translate(330 76) scale(.72)"/>
+      <path fill="#795770" d="M224 180Q260 154 288 158L318 136 360 114V180Z"/>
+      <use href="#blossoms" transform="translate(337 137) scale(1.6)"/>
+      <use href="#blossoms" transform="translate(287 151) scale(.88)"/>
+      <use href="#blossoms" transform="translate(248 178) scale(1.1)"/>
+      <use href="#blossoms" transform="translate(312 180) scale(1.25)"/>
+      <use href="#blossoms" transform="translate(365 164) scale(1.4)"/>
+      <path d="M255 24q8-6 10-3-1 7-10 3m37 48q1-9 8-9 0 7-8 9m-14 37q8-7 10-4-1 6-10 4m-64 41q7-6 9-3-1 6-9 3m100-47q-7-3-4-8 6 0 4 8" fill="#ef90ab"/>
+      <use href="#flock" transform="translate(153 45) scale(.67)" color="#90547c"/>
+    </g>
+  </symbol>
+  <symbol id="other" viewBox="0 0 360 180"><g mask="url(#wash)"><use href="#clouds"/><use href="#mountains"/></g></symbol>
+  <symbol id="paper" viewBox="0 0 360 180"><rect width="360" height="180" filter="url(#grain)" opacity=".14"/></symbol>
+</svg>

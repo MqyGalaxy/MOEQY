@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import PostCover from './PostCover.astro';
 import { ui, postLink, type Lang, type Post } from '../lib/content';
 interface Props { posts: Post[]; lang: Lang; }
 const { posts, lang } = Astro.props;
@@ -9,10 +10,9 @@ const { posts, lang } = Astro.props;
   <ul class="home-news-cards" aria-label={ui(lang, 'Latest news', '最新消息')}>
     {posts.map(post => <li class="home-news-item">
       <a class="home-news-card" href={postLink(post, lang)}>
-        <div class:list={['home-news-cover', { 'brand-cover': post.cover.startsWith('/images/') }]}>
-          <img src={post.cover} alt="" loading="lazy" width="640" height="400" />
+        <PostCover class="home-news-cover" cover={post.cover}>
           <span class="home-news-arrow" aria-hidden="true"><Icon name="arrow" direction="up-right" /></span>
-        </div>
+        </PostCover>
         <div class="home-news-meta"><time datetime={post.date}>{post.date.replaceAll('-', '.')}</time><span>{post.category}</span></div>
         <h3>{post.title}</h3>
       </a>

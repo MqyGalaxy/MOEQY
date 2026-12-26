@@ -1,4 +1,5 @@
 ---
+cover: /img/blog.jpg
 title: MyBlog祝您龙年大吉！
 date: 2024/02/10 00:00:00
 lang: zh-CN

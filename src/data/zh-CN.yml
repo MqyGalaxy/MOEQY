@@ -99,13 +99,16 @@ index:
 
 #文章
 article:
-  backArchive: 返回
+  backArchive: 返回新闻动态
   morePost: 最新动态
 
 archive:
+  pinned: 置顶
   all: 全部
   news: 公告
   products: 产品
+  post: 条动态
+  posts: 条动态
 
 #关于我们
 aboutus: 关于我们

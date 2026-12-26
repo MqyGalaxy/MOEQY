@@ -1,4 +1,5 @@
 ---
+cover: /img/blog.jpg
 title: Happy the Year of the Dragon!
 date: 2024/02/10 00:00:00
 lang: en

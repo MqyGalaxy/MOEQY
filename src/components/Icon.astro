@@ -9,7 +9,7 @@ const glyphs = {
   github: 'github', bilibili: 'bilibili-fill', music: 'wangyiyunyinle', language: 'yuyan',
 } as const;
 type ExtensionIcon = 'grid' | 'search' | 'sort' | 'pause' | 'scroll-down' | 'plus-bold' | 'gamepad' | 'comic' | 'open-book'
-  | 'camcorder' | 'notes' | 'pixel-heart' | 'bulb' | 'pencil';
+  | 'camcorder' | 'notes' | 'pixel-heart' | 'bulb' | 'pencil' | 'pin';
 interface Props {
   name: keyof typeof glyphs | 'heart' | ExtensionIcon;
   direction?: 'left' | 'right' | 'up' | 'down' | 'up-right' | 'down-right';

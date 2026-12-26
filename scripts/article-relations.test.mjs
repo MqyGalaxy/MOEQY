@@ -7,7 +7,9 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { createHash } from 'node:crypto';
 import { parse } from 'yaml';
-import { marked } from 'marked';
+import { postFixture } from './post-fixture.mjs';
+import * as postCovers from '../src/data/post-covers.mjs';
+import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import { Window } from 'happy-dom';
 import * as helpers from '../tools/content-studio/article-relations.mjs';
 import { createStore, splitPost } from './studio-store.mjs';
@@ -21,28 +23,30 @@ function fixture(t,posts=[p('stories/source'),p('stories/english','en')]){
   for(const file of ['src/data/zh-CN.yml','src/data/en.yml','src/data/locales/ja.yml'])write(file,'menu: { home: Home }');
   write('src/data/works.json','[]');
   for(const post of posts)write(`src/content/posts/${post.slug}.md`,`---\r\n# Metadata comment\r\ntitle: ${post.meta.title}\r\ndate: ${post.meta.date}\r\nlang: ${post.meta.lang}\r\ncustom: untouched\r\n${post.meta.translationKey!==undefined?`translationKey: ${post.meta.translationKey}\r\n`:''}---\r\n${post.body.replaceAll('\n','\r\n')}`);
-  return {root,write,store:createStore(root)};
+  return {root,write,store:Object.assign(createStore(root),{reviewer:createStore(root,{reviewOnly:true})})};
 }
 function publicContent(root){
   const code=ts.transpileModule(fs.readFileSync('src/lib/content.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
   const readJson=name=>fs.existsSync(path.join(root,'src/data',name))?JSON.parse(fs.readFileSync(path.join(root,'src/data',name),'utf8')):{};
-  const dependencies={'node:fs':fs,'node:path':{...path,resolve:relative=>path.resolve(root,relative)},'node:crypto':{createHash},yaml:{parse},marked:{marked},'../data/zh-CN.yml?raw':'{}','../data/en.yml?raw':'{}','../data/ja.yml?raw':'{}','../data/post-covers':{defaultPostCover:'/cover.png',postCovers:{}}};
+  const dependencies={'./post-sources':postFixture(root),'node:crypto':{createHash},yaml:{parse},'./article-markdown.mjs':{renderArticleMarkdown},'../data/zh-CN.yml?raw':'{}','../data/en.yml?raw':'{}','../data/ja.yml?raw':'{}','../data/post-covers.mjs':postCovers};
   for(const name of ['legacy-post-hashes.json','legacy-post-body-hashes.json','legacy-post-html.json'])dependencies[`../data/${name}`]=readJson(name);
   const exports={};vm.runInNewContext(code,{exports,require:name=>dependencies[name]});return exports;
 }
 function ui(t,store){
   const w=new Window({url:'http://127.0.0.1:4322/',settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});t.after(()=>w.happyDOM.abort());
-  w.structuredClone=structuredClone;w.__helpers=helpers;
+  w.structuredClone=structuredClone;w.__helpers=helpers;w.__postCovers=postCovers;
   w.document.write(fs.readFileSync('tools/content-studio/index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,''));
   w.fetch=async(url,options)=>{
     const input=options?.body?JSON.parse(options.body):{};
-    const routes={'/api/state':()=>({...store.snapshot(),token:'test'}),'/api/post':()=>store.savePost(input),'/api/article-relations':()=>store.saveRelations(input)};
+    const target=url.startsWith('/api/review/')?store.reviewer:store;
+    url=url.replace('/api/review/','/api/');
+    const routes={'/api/state':()=>({...store.snapshot(),token:'test',canReview:true}),'/api/post':()=>target.savePost(input),'/api/article-relations':()=>target.saveRelations(input)};
     try{return {ok:true,json:async()=>routes[url]()};}catch(error){return {ok:false,json:async()=>({error:error.message})};}
   };
   const canvas=fs.readFileSync('tools/content-studio/relation-canvas.js','utf8').replace(/^import .*;$/gm,'').replace('export function mountRelationCanvas','window.__mountRelationCanvas=function mountRelationCanvas');
   w.eval(`(()=>{const {applyRelationOperations,relationGroups,postLanguage,postDate,postStatus}=window.__helpers;${canvas}})()`);
   const studio=fs.readFileSync('tools/content-studio/studio.js','utf8').replace(/^import .*;$/gm,'').replace('export {};','');
-  w.eval(`(()=>{const {postLanguage,postDate,postStatus,comparePosts,relationGroups}=window.__helpers;const mountRelationCanvas=window.__mountRelationCanvas;${studio}})()`);
+  w.eval(`(()=>{const {postLanguage,postDate,postTime,postStatus,comparePosts,relationGroups}=window.__helpers;const postCovers=window.__postCovers;const mountRelationCanvas=window.__mountRelationCanvas;${studio}})()`);
   return {w,d:w.document,flush:()=>new Promise(resolve=>setTimeout(resolve,15))};
 }
 
@@ -125,7 +129,10 @@ test('Translation UI requires a target locale, cancellation writes nothing, and 
   d.querySelector('[data-article-language="zh-CN"]').click();d.querySelector('.item').click();await flush();d.querySelector('#new-translation').click();await flush();
   d.querySelector('[name=targetLanguage]').value='en';d.querySelector('#translation-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
   for(const [name,value] of [['title','English version'],['body','## English introduction']]){const field=d.querySelector(`[name=${name}]`);field.value=value;field.dispatchEvent(new w.Event('input',{bubbles:true}));}
+  d.querySelector('.save-bar .primary').click();
   d.querySelector('#content-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush();
+  assert.equal(store.snapshot().revision,revision);assert.equal(d.querySelectorAll('#review-content li').length,2);
+  d.querySelector('#review-confirm').click();await flush();
   assert.equal(store.snapshot().posts.length,2);assert.match(d.querySelector('#article-language-name').textContent,/English/);
   assert.equal(store.snapshot().articleGroups[0].slugs.length,2);
 });
@@ -143,10 +150,17 @@ test('Canvas supports candidate binding preview, conflict messaging, undo/discar
   viewport.dispatchEvent(new w.PointerEvent('pointermove',{bubbles:true,pointerId:1,clientX:500,clientY:200}));
   viewport.dispatchEvent(new w.PointerEvent('pointerup',{bubbles:true,pointerId:1,clientX:500,clientY:200}));
   assert.equal(d.querySelector('[data-pending-count]').textContent,'1');
-  d.querySelector('[data-discard]').click();assert.equal(d.querySelector('[data-pending-count]').textContent,'0');assert.equal(store.snapshot().revision,initial);
+  d.querySelector('[data-discard]').click();await flush();
+  assert.equal(d.querySelector('[data-pending-count]').textContent,'1');
+  d.querySelector('#confirm-dialog').close('discard');await flush();
+  assert.equal(d.querySelector('[data-pending-count]').textContent,'0');assert.equal(store.snapshot().revision,initial);
   d.querySelector('[data-bind="stories/english"]').click();d.querySelector('[data-save-relations]').click();await flush();
+  assert.equal(store.snapshot().revision,initial);
+  d.querySelector('#review-cancel').click();await flush();
+  assert.equal(d.querySelector('[data-pending-count]').textContent,'1');
+  d.querySelector('[data-save-relations]').click();await flush();d.querySelector('#review-confirm').click();await flush();
   assert.equal(store.snapshot().articleGroups.find(g=>g.slugs.includes('stories/source')).slugs.length,2);assert.equal(d.querySelector('[data-pending-count]').textContent,'0');
-  d.querySelector('[data-unbind="stories/english"]').click();d.querySelector('[data-save-relations]').click();await flush();assert.equal(store.snapshot().posts.find(p=>p.slug==='stories/english').meta.translationKey,null);
+  d.querySelector('[data-unbind="stories/english"]').click();d.querySelector('[data-save-relations]').click();await flush();d.querySelector('#review-confirm').click();await flush();assert.equal(store.snapshot().posts.find(p=>p.slug==='stories/english').meta.translationKey,null);
 });
 
 test('Canvas adapts its node arrangement to narrow widths, supports zoom and pan, and recenters after resize',async t=>{

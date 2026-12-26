@@ -1,0 +1,80 @@
+/* Local spacing keeps the artwork and the first row together on short screens. */
+.page-heading.archive-heading {
+  --sticker: clamp(142px, 14vw, 186px);
+  position: relative; grid-template-columns: minmax(0, 1fr) var(--sticker);
+  padding-block: calc(var(--header-expanded) + 26px) 28px;
+}
+.archive-heading .eyebrow { margin-bottom: 10px; }
+.archive-heading h1 { font-size: clamp(70px, 8vw, 108px); line-height: 1.08; }
+.archive-heading p { margin-top: 8px; overflow-wrap: anywhere; }
+.archive-heading .mascot-sticker::before {
+  inset: 0 -9% -5% -13%; border-radius: 0;
+  background: url('/img/icon/news-mascot.svg') center / contain no-repeat;
+}
+.archive-heading .mascot-sticker::after { content: none; }
+.archive-heading .mascot-sticker img { filter: drop-shadow(0 3px white) drop-shadow(0 4px 1px #8551701c); }
+.archive-flight {
+  position: absolute; right: calc(var(--page-inset) + var(--sticker) * .89);
+  bottom: 21%; width: min(32vw, 490px); pointer-events: none;
+}
+.section.news-archive {
+  container: archive / inline-size;
+  padding-block: 0 clamp(58px, 6vw, 90px);
+}
+.archive-toolbar {
+  display: flex; align-items: center; gap: 22px; margin-bottom: 40px;
+}
+.archive-toolbar::after, .pagination::before, .pagination::after {
+  content: ''; flex: 1; height: 3px;
+  background: radial-gradient(circle, #efc7dc 1.2px, transparent 1.5px) left center / 8px 3px repeat-x;
+}
+.archive-tabs a { padding-inline: 24px; font-size: 14px; }
+.archive-tabs a:nth-child(2) .ui-icon { stroke: currentColor; stroke-width: 30; }
+.archive-toolbar .catalog-count { order: 1; }
+.archive-empty {
+  padding: clamp(48px, 7cqw, 88px) 16px; border-radius: 24px; text-align: center;
+  font-size: clamp(14px, 4.5cqw, 16px); text-wrap: balance; background: var(--stage-backplate);
+}
+.archive-empty > .ui-icon { font-size: 38px; color: var(--pink); rotate: -12deg; margin-bottom: 12px; }
+.archive-empty .pill-button { margin-top: 18px; }
+.pagination {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 14px; margin-top: clamp(38px, 4cqw, 56px);
+}
+.pagination::before, .pagination::after { max-width: 86px; margin-inline: 6px; }
+.pagination :is(a, span) {
+  display: grid; place-items: center; min-width: 44px; height: 44px; padding-inline: 8px;
+  background: white; border: 1px solid var(--line); border-radius: 99px;
+  font: 800 15px/1 var(--display-font); transition: color .25s, border-color .25s;
+}
+.pagination a:hover { color: var(--pink-dark); border-color: var(--pink); }
+.pagination [aria-current] {
+  background: var(--pink); border-color: var(--pink); color: white; box-shadow: -3px 4px #ffd6e7;
+}
+@media (max-width: 1100px) {
+  .archive-flight { width: 27vw; }
+}
+@media (max-width: 740px) {
+  .archive-flight { display: none; }
+  .page-heading.archive-heading {
+    --sticker: clamp(84px, 23vw, 130px);
+    display: grid; gap: 6px; padding-block: calc(var(--header-expanded) + 12px) 22px;
+  }
+  .archive-heading > .mascot-sticker { position: relative; inset: auto; width: 100%; }
+  .archive-heading .eyebrow { margin-bottom: 5px; font-size: 9px; letter-spacing: .09em; }
+  .archive-heading h1 { font-size: clamp(44px, 11vw, 68px); }
+  .archive-heading p { font-size: 14px; margin-top: 4px; }
+}
+@container archive (max-width: 620px) {
+  .archive-toolbar { gap: 12px; margin-bottom: 32px; }
+  .archive-tabs { gap: 6px; }
+  .archive-tabs a { padding-inline: 12px; gap: 6px; font-size: 13px; }
+  .archive-tabs .ui-icon { font-size: 17px; }
+  .archive-toolbar .catalog-count { font-size: 12px; gap: 4px; }
+  .archive-toolbar .catalog-count b { font-size: 24px; }
+}
+@container archive (max-width: 450px) {
+  .archive-toolbar .catalog-count, .archive-toolbar::after { display: none; }
+  .archive-tabs { width: 100%; }
+  .archive-tabs a { flex: auto; gap: 5px; padding-inline: 6px; font-size: 12px; }
+}

@@ -1,0 +1,24 @@
+/* Shared with the live cover preview in Content Studio. */
+[data-cover-tone="pink"] { --cover-wash: #ffe4ef; --cover-edge: #ffd4e6; --cover-ink: #ef79ab; }
+[data-cover-tone="aqua"] { --cover-wash: #d6f6f5; --cover-edge: #bdeeed; --cover-ink: #42c2c4; }
+[data-cover-tone="lilac"] { --cover-wash: #eee5fa; --cover-edge: #ebddf6; --cover-ink: #b38bce; }
+[data-cover-tone="peach"] { --cover-wash: #ffede4; --cover-edge: #ffd5c0; --cover-ink: #ff976f; }
+[data-cover-tone="lemon"] { --cover-wash: #fff6d5; --cover-edge: #ffe899; --cover-ink: #f1bb36; }
+.post-cover > :is(img, .news-illustration) {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+.post-cover.is-illustrated {
+  background:
+    radial-gradient(white 1px, transparent 1.5px) 0 0/9px 9px,
+    radial-gradient(ellipse 55% 85% at 8% -18%, #fff7 99%, transparent 100%),
+    radial-gradient(ellipse 50% 70% at 105% 103%, #ffffff82 99%, transparent 100%),
+    linear-gradient(120deg, var(--cover-wash), var(--cover-edge));
+}
+.post-cover.is-brand {
+  background: radial-gradient(#ebddf6 1px, transparent 1.5px) 0 0/11px 11px, linear-gradient(130deg, #fff8fc, #f1fbfc);
+}
+.post-cover.is-brand > img { object-fit: contain; padding: 12%; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  a .post-cover > :is(img, .news-illustration) { transition: scale .55s var(--ease); }
+  a:hover .post-cover > :is(img, .news-illustration) { scale: 1.04; }
+}

@@ -1,0 +1,16 @@
+---
+import type { Post } from '../lib/content';
+import '../styles/post-cover.css';
+interface Props { cover: Post['cover']; class: string; }
+const { cover, class: placement } = Astro.props;
+---
+<div class:list={['post-cover', placement, { 'is-illustrated': !cover.image, 'is-brand': cover.brand }]}
+  data-cover-tone={cover.image ? undefined : cover.tone} aria-hidden="true">
+  {cover.image ? <img src={cover.image} alt="" width="640" height="360" loading="lazy" /> : (
+    <svg class="news-illustration" viewBox="0 0 320 180" focusable="false">
+      <use href="/img/icon/news.svg#confetti" />
+      <use href={`/img/icon/news.svg#${cover.illustration}`} />
+    </svg>
+  )}
+  <slot />
+</div>

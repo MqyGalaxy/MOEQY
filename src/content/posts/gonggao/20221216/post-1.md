@@ -1,4 +1,6 @@
 ---
+coverIllustration: video
+coverTone: lilac
 title: bilibili账号改名
 date: 2022/12/16 11:29:00
 lang: zh-CN

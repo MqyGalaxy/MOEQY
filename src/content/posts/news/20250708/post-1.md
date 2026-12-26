@@ -1,4 +1,6 @@
 ---
+coverIllustration: privacy
+coverTone: pink
 title: Privacy Policy Update
 date: 2025/07/08 21:30:00
 lang: en
@@ -22,6 +24,7 @@ By continuing to use our services, you confirm that you have fully read, underst
 If you have any questions or suggestions, feel free to contact us via email: `mail#moeqy.com` (please replace # with @)
 
 Click the button below to view the full Privacy Policy:
-[Privacy Policy](/en/privacy/)
+
+::button[Privacy Policy](/en/privacy/)
 
 Thank you again for your understanding and support — Grateful for the encounter with you~

@@ -110,13 +110,16 @@ index:
 
 #文章
 article:
-  backArchive: Back
+  backArchive: Back to news
   morePost: Latest News
 
 archive:
+  pinned: Pinned
   all: All
   news: News
   products: Products
+  post: post
+  posts: posts
 
 #关于我们
 aboutus: About Us

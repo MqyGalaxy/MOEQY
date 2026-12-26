@@ -83,9 +83,12 @@ article:
   backArchive: 記事一覧へ戻る
   morePost: 最新のお知らせ
 archive:
+  pinned: 固定
   all: すべて
   news: お知らせ
   products: 作品
+  post: 件
+  posts: 件
 aboutus: このサイトについて
 ui:
   WELCOME TO MOEQY: MOEQYの小さな世界へようこそ

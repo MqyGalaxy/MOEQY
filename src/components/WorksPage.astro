@@ -6,6 +6,7 @@ import WorkCard from './WorkCard.astro';
 import WorkCollectionHeading from './WorkCollectionHeading.astro';
 import { works, selectWorks, workText, type Work } from '../lib/works';
 import { ui, type Lang } from '../lib/content';
+import '../styles/catalog-controls.css';
 import '../styles/work-pages.css';
 interface Props { lang: Lang; items?: Work[]; }
 const { lang, items = works } = Astro.props;

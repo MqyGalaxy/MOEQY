@@ -96,10 +96,10 @@ export function mountRelationCanvas(container,options){
       pan={x:viewport.clientWidth/2-(viewport.clientWidth/2-pan.x)*scale/previous,y:viewport.clientHeight/2-(viewport.clientHeight/2-pan.y)*scale/previous};transform();
     }
     if(target.hasAttribute('data-undo')){operations.pop();draw();}
-    if(target.hasAttribute('data-discard')){operations=[];draw();q('.relation-error').hidden=true;}
+    if(target.hasAttribute('data-discard') && await options.onDiscard()){operations=[];draw();q('.relation-error').hidden=true;options.onStatus('已放弃关系修改。');}
     if(target.hasAttribute('data-save-relations') && !saveBusy && operations.length){
       saveBusy=true;draw();
-      try{const next=await options.onSave(operations);if(disposed)return;posts=next.posts;locales=next.locales;operations=[];q('.relation-error').hidden=true;}
+      try{const next=await options.onSave(operations);if(disposed || !next)return;posts=next.posts;locales=next.locales;operations=[];q('.relation-error').hidden=true;}
       catch(error){showError(error);}finally{saveBusy=false;if(!disposed)draw();}
     }
   });

@@ -4,11 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { marked } from 'marked';
+import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import { createStore, fail } from './studio-store.mjs';
 
 export function createStudioServer(root, port=4322) {
-  const store=createStore(root), token=randomBytes(32).toString('hex');
-  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif'};
+  const store=createStore(root), reviewer=createStore(root,{reviewOnly:true}), token=randomBytes(32).toString('hex');
+  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif'};
   const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   const server=http.createServer(async(req,res)=>{
     const boundPort=server.address()?.port || port;
@@ -22,33 +23,48 @@ export function createStudioServer(root, port=4322) {
       if(req.headers.origin && req.headers.origin!==origin) fail('拒绝跨站请求',403);
       if(req.headers['sec-fetch-site']==='cross-site') fail('拒绝跨站请求',403);
       const url=new URL(req.url,origin);
-      if(req.method==='GET' && url.pathname==='/api/state') return json(res,200,{...store.snapshot(),token});
+      if(req.method==='GET' && url.pathname==='/api/state') return json(res,200,{...store.snapshot(),token,canReview:true});
       if(req.method==='POST' && url.pathname.startsWith('/api/')) {
         if(req.headers['x-studio-token']!==token) fail('编辑会话已失效，请重新载入',403);
         if(!req.headers['content-type']?.startsWith('application/json')) fail('需要 JSON 请求');
         let size=0;const chunks=[];
         for await(const chunk of req){size+=chunk.length;if(size>16_000_000)fail('请求超过大小限制',413);chunks.push(chunk);}
         const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        const handlers={ '/api/post':store.savePost,'/api/work':store.saveWork,'/api/notice':store.saveNotice,'/api/dictionary':store.saveDictionary,'/api/locale':store.addLocale,'/api/upload':store.upload,'/api/article-relations':store.saveRelations };
+        // A separate route makes review fail safely if an older server serves the new UI.
+        const reviewing=url.pathname.startsWith('/api/review/');
+        const target=reviewing ? reviewer : store;
+        const handlers={ '/api/post':target.savePost,'/api/work':target.saveWork,'/api/notice':target.saveNotice,'/api/dictionary':target.saveDictionary,'/api/locale':target.addLocale,'/api/upload':target.upload,'/api/article-relations':target.saveRelations };
         if(url.pathname==='/api/preview') {
           if(typeof input.body!=='string' || input.body.length>1_000_000)fail('正文过长');
           // Rendered in a sandboxed iframe with scripts/forms/navigation disabled.
-          const html=marked.parse(input.body,{breaks:true}).replace(/(src|href)=(['"])\/(?!\/)/g,'$1=$2/asset/');
+          const rendered=input.kind==='works' ? marked.parse(input.body) : renderArticleMarkdown(input.body);
+          const html=rendered.replace(/\bsrc=(['"])\/(?!\/)/g,'src=$1/asset/');
           return json(res,200,{html});
         }
-        const handler=handlers[url.pathname];if(!handler)fail('接口不存在',404);
+        const endpoint=reviewing?url.pathname.replace('/api/review/','/api/'):url.pathname;
+        const handler=handlers[endpoint];if(!handler)fail('接口不存在',404);
         return json(res,200,handler(input));
       }
       if(req.method!=='GET')fail('请求方法不支持',405);
       let file;
       if(url.pathname==='/home-notice.css') {
         file=store.safe('src/styles/home-notice.css');
+      } else if(url.pathname==='/article-button.css') {
+        file=store.safe('src/styles/article-button.css');
+      } else if(url.pathname==='/article-button.mjs') {
+        file=store.safe('src/lib/article-button.mjs');
+      } else if(url.pathname==='/post-covers.mjs') {
+        file=store.safe('src/data/post-covers.mjs');
+      } else if(url.pathname==='/post-cover.css') {
+        file=store.safe('src/styles/post-cover.css');
+      } else if(/^\/font\/HarmonyOS_Sans_SC(_Bold|_Medium)?\.woff2$/.test(url.pathname)) {
+        file=store.safe('public'+url.pathname);
       } else if(url.pathname.startsWith('/asset/')) {
         const relative=decodeURIComponent(url.pathname.slice(7));
         if(!/\.(png|jpe?g|gif|webp|svg)$/i.test(relative))fail('仅提供图片素材',404);
         file=store.safe(`public/${relative}`);
       } else {
-        const allowed={'/':'index.html','/studio.js':'studio.js','/studio.css':'studio.css','/article-relations.mjs':'article-relations.mjs','/relation-canvas.js':'relation-canvas.js'};
+        const allowed={'/':'index.html','/studio.js':'studio.js','/studio.css':'studio.css','/landscapes.svg':'landscapes.svg','/article-relations.mjs':'article-relations.mjs','/relation-canvas.js':'relation-canvas.js'};
         if(!allowed[url.pathname])fail('页面不存在',404);
         file=store.safe(`tools/content-studio/${allowed[url.pathname]}`);
       }

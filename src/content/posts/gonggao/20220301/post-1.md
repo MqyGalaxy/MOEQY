@@ -1,4 +1,6 @@
 ---
+coverIllustration: website
+coverTone: lilac
 title: MoeQY 网站详情说明
 date: 2022/03/01 04:00:00
 lang: zh-CN

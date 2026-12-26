@@ -1,19 +1,213 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOEQY 内容工作台</title><link rel="stylesheet" href="/home-notice.css"><link rel="stylesheet" href="/studio.css"></head>
-<body>
-  <header class="app-header"><a href="/" class="brand">MOEQY <span>CONTENT STUDIO</span></a><span class="local-label">本地内容工作台</span><button id="reload" type="button">重新载入</button></header>
-  <div class="shell">
-    <aside class="sidebar"><div class="sidebar-title">内容库</div><nav aria-label="编辑对象"><button data-section="posts" aria-current="page">文章 <span id="post-count"></span></button><button data-section="works">作品 <span id="work-count"></span></button><button data-section="notice">首页通知</button><button data-section="relations">文章关系</button><button data-section="languages">语言与翻译</button></nav><p class="sidebar-note">写下喜欢的事，<br>让创作走向更多语言。</p><p class="local-note">保存至项目源文件<br>不会自动发布网站</p></aside>
-    <main><div class="page-heading"><div><p class="eyebrow" id="eyebrow">STORIES & NOTES</p><h1 id="page-title">文章</h1></div><button id="create" class="primary" type="button">新增文章</button></div>
-      <p id="status" role="status" aria-live="polite">正在读取项目…</p>
-      <div id="article-language-menu" class="article-language-menu" hidden></div><div id="article-language-bar" class="article-language-bar" hidden><button type="button" id="back-to-languages">返回语言选择</button><span id="article-language-name"></span></div>
-      <div class="workspace"><section class="library" aria-label="内容列表"><label class="search-label">查找内容<input id="search" type="search" placeholder="输入名称、路径或语言"></label><div id="items"></div></section><section id="editor" class="editor" aria-label="编辑内容"><div class="welcome"><h2>开始一次新的创作</h2><p>从左侧选择内容，或创建新的文章与作品。</p></div></section></div>
-    </main>
-  </div>
-  <dialog id="confirm-dialog"><form method="dialog"><h2>尚有未保存的修改</h2><p>离开会丢弃当前输入。保存后再离开可以保留修改。</p><div class="dialog-actions"><button value="cancel" autofocus>继续编辑</button><button value="discard">放弃修改并离开</button></div></form></dialog>
-  <dialog id="locale-dialog"><form id="locale-form"><h2>准备一种新语言</h2><p>新语言先作为翻译草稿；公开路由接入后才能上线。</p><label>语言代码<input name="code" placeholder="例如 ja" required pattern="[a-z]{2,3}(-[A-Za-z0-9]{2,8})*"></label><label>显示名称<input name="label" placeholder="例如 日本語" required></label><div class="dialog-actions"><button type="button" id="locale-cancel">取消</button><button class="primary">创建语言草稿</button></div></form></dialog>
-  <dialog id="translation-dialog"><form id="translation-form"><h2>新建语言版本</h2><p>选择目标语言，保存新文章时才会建立绑定。</p><label>目标语言<select name="targetLanguage" required></select></label><div class="dialog-actions"><button type="button" id="translation-cancel">取消</button><button class="primary" type="submit">开始编辑译文</button></div></form></dialog>
-  <dialog id="asset-dialog"><div class="dialog-heading"><h2>选择封面或素材</h2><button id="asset-close" type="button">关闭</button></div><label>查找素材<input id="asset-search" type="search" placeholder="输入文件名"></label><label class="upload-label">上传图片<input id="asset-upload" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label><p id="asset-status" role="status"></p><div id="asset-grid"></div></dialog>
-  <script src="/studio.js" type="module"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MOEQY 内容工作台</title>
+    <link rel="icon" type="image/svg+xml" href="/asset/favicon.svg" />
+    <link rel="stylesheet" href="/home-notice.css" />
+    <link id="button-styles" rel="stylesheet" href="/article-button.css" />
+    <link rel="stylesheet" href="/post-cover.css" />
+    <link rel="stylesheet" href="/studio.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <svg class="studio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <linearGradient id="jade" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#209577" />
+                <stop offset="1" stop-color="#0c6252" />
+              </linearGradient>
+            </defs>
+            <rect width="48" height="48" rx="13" fill="url(#jade)" />
+            <path fill="#9de3c9" d="M8 15.5Q17 15 23 21v16Q16 32 8 32Z" />
+            <path fill="#fff" d="M12 10.5Q18 11 23 17v17Q19 29 12 28Zm13 10Q30 15 40 15v17Q31 32 25 37Z" />
+            <path fill="#bbf5de" d="M30 6q.9 5.1 6 6-5.1.9-6 6-.9-5.1-6-6 5.1-.9 6-6Z" />
+          </svg>
+          <div class="studio-name">
+            <svg class="logo" viewBox="0 0 1020 246" role="img" aria-label="MOEQY">
+              <mask id="studio-letters" mask-type="alpha">
+                <use href="/asset/images/moeqy-logo.svg#_x30_1_Main_letters" />
+              </mask>
+              <g mask="url(#studio-letters)">
+                <rect width="595" height="246" fill="currentColor" />
+                <rect x="595" width="425" height="246" fill="var(--green)" />
+              </g>
+            </svg>
+            <span>CONTENT STUDIO</span>
+          </div>
+        </div>
+        <nav aria-label="编辑对象">
+          <h2>内容管理</h2>
+          <button data-section="posts" aria-current="page"><i data-icon="file"></i>文章<span id="post-count"></span></button>
+          <button data-section="works"><i data-icon="grid"></i>作品<span id="work-count"></span></button>
+          <button data-section="notice"><i data-icon="megaphone"></i>首页通知</button>
+          <h2>多语言管理</h2>
+          <button data-section="relations"><i data-icon="network"></i>文章关系</button>
+          <button data-section="languages"><i data-icon="languages"></i>语言与翻译</button>
+        </nav>
+        <div class="local-note">
+          <svg viewBox="0 0 240 130" aria-hidden="true"><use href="/landscapes.svg#hills" /></svg>
+          <div><i data-icon="shield"></i><strong>本地工作区</strong></div>
+          <p>保存时自动备份源文件<br />不会自动发布到网站</p>
+        </div>
+      </aside>
+      <div class="main-column">
+        <header class="app-header">
+          <button
+            id="toggle-nav"
+            class="icon-button"
+            type="button"
+            aria-label="切换侧栏"
+            aria-controls="sidebar"
+            aria-expanded="true"
+          >
+            <i data-icon="panel"></i>
+          </button>
+          <div class="breadcrumb">内容工作台<i data-icon="right"></i><strong id="breadcrumb">文章</strong></div>
+          <span class="connection" role="status">正在连接</span>
+          <button id="reload" title="重新载入" aria-label="重新载入"><i data-icon="refresh"></i><span>重新载入</span></button>
+          <button id="help" class="icon-button" title="使用帮助" aria-label="使用帮助"><i data-icon="help"></i></button>
+        </header>
+        <main>
+          <div class="page-heading">
+            <h1 id="page-title" tabindex="-1">文章管理</h1>
+            <button id="back-groups" type="button" hidden><i data-icon="left"></i>返回文章组</button>
+            <button id="create" class="primary" type="button" disabled><i data-icon="plus"></i><span>新增文章</span></button>
+          </div>
+          <ol id="steps" aria-label="操作步骤"></ol>
+          <div id="status" role="status" aria-live="polite" hidden></div>
+          <div id="article-language-menu" class="article-language-menu" hidden></div>
+          <div id="article-language-bar" class="article-language-bar" hidden>
+            <button type="button" id="back-to-languages"><i data-icon="left"></i>返回语言选择</button>
+            <span id="article-language-name"></span>
+          </div>
+          <section class="library" aria-labelledby="list-heading" hidden>
+            <div class="list-tools">
+              <h2 id="list-heading"></h2>
+              <span id="list-count"></span>
+              <label class="search-label"
+                ><i data-icon="search"></i><input aria-label="查找内容" id="search" type="search" placeholder="搜索标题或路径"
+              /></label>
+              <label id="filter"
+                ><i data-icon="filter"></i
+                ><select aria-label="筛选文章状态" id="post-filter">
+                  <option value="">全部状态</option>
+                  <option>公开</option>
+                  <option>草稿</option>
+                  <option>未加入列表</option>
+                  <option>置顶</option></select
+                ><i data-icon="down"></i
+              ></label>
+            </div>
+            <div id="columns" class="list-grid"></div>
+            <div id="items"></div>
+            <div id="pagination"></div>
+          </section>
+          <div class="workspace" hidden>
+            <section id="editor" class="editor" aria-label="编辑内容"></section>
+          </div>
+        </main>
+      </div>
+    </div>
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <h2 id="help-title">使用工作台</h2>
+      <h3>选择与编辑</h3>
+      <p>按语言浏览，或从列表直接打开文章。按步骤填写内容，点上一步可以修改之前的输入。新文章和新译文默认是草稿。</p>
+      <h3>核对与保存</h3>
+      <p>检查变更和文件清单后，点击确认才会写入本地。上传图片单独确认，放弃编辑后已上传的图片仍会保留。</p>
+      <h3>备份与冲突</h3>
+      <p>
+        保存前会把旧文件备份到
+        <code>.content-studio/backups/</code>。如果其他窗口修改了源文件，请先复制需要保留的输入，再重新载入。
+      </p>
+      <form method="dialog" class="dialog-actions"><button class="primary">知道了</button></form>
+    </dialog>
+    <dialog id="confirm-dialog" aria-labelledby="leave-title">
+      <form method="dialog">
+        <h2 id="leave-title">放弃未保存的修改？</h2>
+        <p>离开后当前输入将丢失，已保存的文件不受影响。</p>
+        <div class="dialog-actions">
+          <button value="cancel" autofocus>继续编辑</button><button class="danger" value="discard">放弃修改并离开</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="review-dialog" aria-labelledby="review-title">
+      <h2 id="review-title"></h2>
+      <div id="review-content"></div>
+      <p id="review-status" role="status"></p>
+      <div class="dialog-actions">
+        <button id="review-cancel" type="button" autofocus>返回修改</button>
+        <button id="review-confirm" type="button" class="primary">确认保存到本地</button>
+      </div>
+    </dialog>
+    <dialog id="locale-dialog" aria-labelledby="locale-title">
+      <form id="locale-form">
+        <h2 id="locale-title">准备新语言</h2>
+        <p>先创建语言草稿，接入公开路由后才能上线。</p>
+        <label>语言代码<input name="code" placeholder="例如 ko" required pattern="[a-z]{2,3}(-[A-Za-z0-9]{2,8})*" /></label>
+        <label>显示名称<input name="label" placeholder="例如 한국어" required /></label>
+        <div class="dialog-actions">
+          <button type="button" id="locale-cancel">取消</button><button class="primary">核对语言信息</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="translation-dialog" aria-labelledby="translation-title">
+      <form id="translation-form">
+        <h2 id="translation-title">新建语言版本</h2>
+        <p>选择目标语言，保存新文章时才会建立绑定。</p>
+        <label>目标语言<select name="targetLanguage" required></select></label>
+        <div class="dialog-actions">
+          <button type="button" id="translation-cancel">取消</button><button class="primary" type="submit">开始编辑译文</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="asset-dialog" aria-labelledby="asset-title">
+      <div class="dialog-heading">
+        <h2 id="asset-title">选择图片</h2>
+        <button id="asset-close" class="icon-button" aria-label="关闭" type="button"><i data-icon="close"></i></button>
+      </div>
+      <div class="asset-tools">
+        <input id="asset-search" type="search" placeholder="搜索文件名" aria-label="查找素材" />
+        <label class="upload-label"
+          ><i data-icon="upload"></i>上传图片<input
+            id="asset-upload"
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+        /></label>
+      </div>
+      <p id="asset-status" role="status"></p>
+      <div id="asset-grid"></div>
+      <div class="dialog-actions">
+        <span id="asset-selection"></span><button class="primary" id="asset-use" disabled>使用此图片</button>
+      </div>
+    </dialog>
+    <dialog id="button-dialog" aria-labelledby="button-title">
+      <form id="button-form">
+        <h2 id="button-title">插入按钮</h2>
+        <label>按钮文字<input name="buttonLabel" required placeholder="查看隐私协议全文" autocomplete="off" /></label>
+        <label
+          >链接地址<input
+            name="buttonHref"
+            required
+            placeholder="/privacy/ 或 https://blog.moeqy.com/"
+            spellcheck="false"
+            autocomplete="off"
+            aria-describedby="button-hint"
+        /></label>
+        <p id="button-hint" aria-live="polite"></p>
+        <div class="button-sample">
+          <span class="article-action"><span class="article-button"></span></span>
+        </div>
+        <code id="button-source"></code>
+        <div class="dialog-actions">
+          <button type="button" id="button-cancel">取消</button>
+          <button class="primary" type="submit">插入正文</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/studio.js" type="module"></script>
+  </body>
+</html>

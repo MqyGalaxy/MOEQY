@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { parse, parseDocument, stringify } from 'yaml';
 import { marked } from 'marked';
+import { illustrations, tones } from '../src/data/post-covers.mjs';
 import { applyRelationOperations, assertUniqueLanguages, relationGroups, postLanguage } from '../tools/content-studio/article-relations.mjs';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
@@ -25,7 +26,7 @@ export function flatten(value, trail = [], out = []) {
   else if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) flatten(child, [...trail, Array.isArray(value) ? Number(key) : key], out);
   return out;
 }
-export function createStore(root) {
+export function createStore(root, {reviewOnly=false}={}) {
   root = fs.realpathSync(root);
   function safe(relative) {
     if (typeof relative !== 'string' || relative.includes('\\') || relative.includes('\0') || relative.split('/').some(p => p === '..' || p === '.')) fail('非法路径');
@@ -48,6 +49,10 @@ export function createStore(root) {
     });
   }
   function locales() { return JSON.parse(read('src/data/locales.json')); }
+  // SVG symbol libraries render blank when loaded directly through an img element.
+  function isIconLibrary(file) {
+    return file.startsWith('public/img/icon/') && file.endsWith('.svg') && /<symbol\b/.test(read(file));
+  }
   function noticeSettings() { return JSON.parse(read(noticeFile) || '{"enabled":false,"style":"bar"}'); }
   function sourceFiles() { return [...new Set([noticeFile, 'src/data/works.json', 'src/data/locales.json', 'src/data/legacy-post-body-hashes.json', ...locales().map(l=>l.dictionary), ...walk('src/content/posts'), ...walk('src/content/works')])].sort(); }
   function revision() { const hash = createHash('sha256'); for (const name of sourceFiles()) hash.update(name).update('\0').update(read(name)).update('\0'); return hash.digest('hex'); }
@@ -60,7 +65,7 @@ export function createStore(root) {
     const works = JSON.parse(read('src/data/works.json')).map(work => ({ ...work, bodies:Object.fromEntries(languages.map(l=>[l.code,read(`src/content/works/${work.id}/${l.code}.md`)])) }));
     return { revision:revision(), locales:languages, posts, works, notice:noticeSettings(), articleGroups:relationGroups(posts).map(group=>({id:group.id,key:group.key,slugs:group.posts.map(p=>p.slug)})),
       dictionaries:Object.fromEntries(languages.map(l=>[l.code,flatten(parse(read(l.dictionary)) || {})])),
-      assets:walk('public').filter(f=>/\.(png|jpe?g|webp|gif|svg)$/i.test(f)).map(f=>f.slice(6)) };
+      assets:walk('public').filter(f=>/\.(png|jpe?g|webp|gif|svg)$/i.test(f) && !isIconLibrary(f)).map(f=>f.slice(6)) };
   }
   function relationChanges(before,after){
     const changes={};
@@ -106,6 +111,8 @@ export function createStore(root) {
   function commit(changes, expected) {
     if (expected !== revision()) fail('源文件已被其他窗口或工具修改。请重新载入后再保存，当前输入仍保留。',409);
     const entries = Object.entries(changes).filter(([file,text])=>read(file)!==text);
+    // Review uses the same validators and serializers as saving, without staging or backing up files.
+    if (reviewOnly) return { files:entries.map(([file])=>({file,create:!fs.existsSync(safe(file))})) };
     if (!entries.length) return { revision:revision(), backup:null };
     const transaction = `${new Date().toISOString().replace(/[:.]/g,'-')}-${randomUUID().slice(0,8)}`;
     const backup = `.content-studio/backups/${transaction}`;
@@ -161,7 +168,13 @@ export function createStore(root) {
     const locale=locales().find(l=>l.code===lang);
     if (!locale) fail('请选择已登记的语言');
     if (locale.status!=='live' && meta.draft!==true) fail('准备中的语言只能保存为草稿');
-    if (meta.cover) asset(meta.cover);
+    if (meta.cover) {
+      asset(meta.cover);
+      if (isIconLibrary('public'+meta.cover)) fail('图标合集无法直接用作封面，请选择主题插画或单张图片');
+    }
+    if (Object.hasOwn(meta,'coverIllustration') && (typeof meta.coverIllustration !== 'string' || !Object.hasOwn(illustrations,meta.coverIllustration))) fail('请选择有效的封面插画');
+    if (Object.hasOwn(meta,'coverTone') && (typeof meta.coverTone !== 'string' || !Object.hasOwn(tones,meta.coverTone))) fail('请选择有效的封面配色');
+    if (Object.hasOwn(meta,'pinned') && typeof meta.pinned !== 'boolean') fail('文章置顶必须为布尔值');
     if (meta.translationKey && !idPattern.test(meta.translationKey)) fail('翻译组 ID 仅使用小写字母、数字和连字符');
     const before=snapshot().posts,changes={};
     const original=before.find(p=>p.slug===slug);
@@ -175,9 +188,9 @@ export function createStore(root) {
     } else if(isNew && meta.translationKey)fail('新译文需要选择原文');
     assertUniqueLanguages([...before.filter(p=>p.slug!==slug),{slug,meta,body}]);
     const doc = existing ? splitPost(existing).doc : parseDocument('{}');
-    for (const key of ['title','date','lang','language','categories','tag','tags','cover','translationKey','draft']) {
+    for (const key of ['title','date','lang','language','categories','tag','tags','cover','coverIllustration','coverTone','translationKey','draft','pinned']) {
       if (Object.hasOwn(meta,key)) doc.set(key,meta[key]);
-      else if (['lang','language','cover','translationKey'].includes(key)) doc.delete(key);
+      else if (['lang','language','cover','coverIllustration','coverTone','translationKey'].includes(key)) doc.delete(key);
     }
     return commit({...changes,[file]:`---\n${doc.toString().trimEnd()}\n---\n${body}`},expected);
   }
@@ -261,6 +274,7 @@ export function createStore(root) {
       (ext==='.gif'&&/^GIF8[79]a$/.test(bytes.subarray(0,6).toString()))||
       (ext==='.webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP');
     if(!valid || bytes.length>10_000_000) fail('请选择有效的 PNG、JPEG、GIF 或 WebP 图片（最多 10 MB）');
+    if (reviewOnly) return { directory:'public/images/uploads/' };
     const file=`public/images/uploads/${randomUUID()}${ext}`;
     fs.mkdirSync(path.dirname(safe(file)),{recursive:true});fs.writeFileSync(safe(file),bytes,{flag:'wx'});
     return {path:file.slice(6)};

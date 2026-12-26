@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { load } from 'cheerio';
 import { parse } from 'yaml';
 import { createHash } from 'node:crypto';
-import { marked } from 'marked';
+import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import { versionedUrl } from './icon-assets.mjs';
+import { resolvePostCover } from '../src/data/post-covers.mjs';
 const root = path.resolve('dist');
 const walk = dir => fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
 const clean = s => s.replace(/\s+/g,'').replaceAll('↗','').trim();
@@ -114,17 +115,33 @@ for(const [key,html] of Object.entries(docs)){
   assert.equal(clean(out('article.prose').text()),clean(emailCopy(expected.text())),`Incomplete document ${key}`);
 }
 const sourcePosts=walk('src/content/posts').filter(f=>f.endsWith('.md')).filter(file=>parse(fs.readFileSync(file,'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)[1]).draft!==true);
+const coverSprite=versionedUrl('/img/icon/news.svg',root);
+function checkCovers($, selector, expectedPosts) {
+  const cards=$(selector);
+  assert.equal(cards.length,expectedPosts.length,selector);
+  cards.each((index,el)=>{
+    const post=expectedPosts[index], expected=resolvePostCover(post), cover=$(el).find('.post-cover');
+    assert.equal(cover.length,1,post.slug);
+    if(expected.image){
+      const src=cover.find('img').attr('src');
+      assert.equal(src?.split('?')[0],expected.image,post.slug);
+    }else{
+      assert.equal(cover.attr('data-cover-tone'),expected.tone,post.slug);
+      assert.equal(cover.find('.news-illustration use').last().attr('href'),coverSprite+'#'+expected.illustration,post.slug);
+    }
+  });
+}
 const legacyHtml=JSON.parse(fs.readFileSync('src/data/legacy-post-html.json','utf8'));
 const legacyHashes=JSON.parse(fs.readFileSync('src/data/legacy-post-hashes.json','utf8'));
 const legacyBodyHashes=JSON.parse(fs.readFileSync('src/data/legacy-post-body-hashes.json','utf8'));
 const postMetadata=[];
 for(const file of sourcePosts){
   const raw=fs.readFileSync(file,'utf8'); const meta=parse(raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)[1]);
-  postMetadata.push(meta);
   const slug=path.relative('src/content/posts',file).replaceAll('\\','/').replace(/\.md$/,'');
+  postMetadata.push({...meta,slug});
   const body=raw.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]*)$/)[1];
   const original=legacyHashes[slug]===createHash('sha256').update(raw).digest('hex') || legacyBodyHashes[slug]===createHash('sha256').update(body.replaceAll('\r\n','\n')).digest('hex');
-  const expected=original?legacyHtml[slug]:marked.parse(raw.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]*)$/)[1].replace('<!--more-->','<span id="more"></span>'),{breaks:true});
+  const expected=original?legacyHtml[slug]:renderArticleMarkdown(body.replace('<!--more-->','<span id="more"></span>'));
   for(const prefix of ['','en/']){
     const p=load(fs.readFileSync(resolveUrl('/'+prefix+slug+'/'),'utf8'));
     assert.ok(p('h1').text().includes(meta.title),`Article title missing ${slug}`);
@@ -158,7 +175,21 @@ for(const prefix of ['', 'en/']){
   }
   assert.equal(about('.dream-ticker').length,1);assert.ok(about('#about-content').length);
   assert.equal(home('.home-news-card').length,3);
-  assert.deepEqual(home('.home-news-card').map((_,e)=>home(e).attr('href')).get(),archive('.news-row, .archive-news-card').slice(0,3).map((_,e)=>archive(e).attr('href')).get());
+  const dateOf = post => String(post.date).replaceAll('/','-');
+  const latest = postMetadata.filter(p=>p.lang===(prefix?'en':'zh-CN'))
+    .sort((a,b)=>dateOf(b).localeCompare(dateOf(a)) || a.slug.localeCompare(b.slug));
+  const hrefOf = post => '/' + prefix + post.slug + '/';
+  assert.deepEqual(home('.home-news-card').map((_,e)=>home(e).attr('href')).get(), latest.slice(0,3).map(hrefOf));
+  const pinned = latest.filter(p=>p.pinned===true);
+  const ordered = [...pinned, ...latest.filter(p=>p.pinned!==true)];
+  checkCovers(home,'.home-news-card',latest.slice(0,3));
+  checkCovers(archive,'.archive-news-card',ordered.slice(0,6));
+  for(const post of latest){
+    const article=load(fs.readFileSync(resolveUrl(hrefOf(post)),'utf8'));
+    checkCovers(article,'.news-compact .archive-news-card',latest.filter(item=>item!==post).slice(0,2));
+  }
+  assert.deepEqual(archive('.archive-news-card').map((_,e)=>archive(e).attr('href')).get(),ordered.slice(0,6).map(hrefOf));
+  assert.deepEqual(archive('.news-pinned.news-featured .archive-news-card:has(.news-pin)').map((_,e)=>archive(e).attr('href')).get(),pinned.slice(0,6).map(hrefOf));
   assert.equal(home('.feature-button').length,2);
   assert.equal(home('#pickup div[data-video-surface]').length,1);
   assert.equal(home('#pickup button.pickup-play[data-video-open]').length,1);

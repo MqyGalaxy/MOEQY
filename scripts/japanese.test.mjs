@@ -7,7 +7,9 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createHash} from 'node:crypto';
 import {parse} from 'yaml';
-import {marked} from 'marked';
+import { postFixture } from './post-fixture.mjs';
+import * as postCovers from '../src/data/post-covers.mjs';
+import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import {load} from 'cheerio';
 import {createStore} from './studio-store.mjs';
 import {versionedUrl} from './icon-assets.mjs';
@@ -22,10 +24,10 @@ const compile=(file,dependencies)=>{
 };
 function content(root=process.cwd()) {
   return compile('src/lib/content.ts',{
-    'node:fs':fs,'node:path':{...path,resolve:p=>path.resolve(root,p)},'node:crypto':{createHash},yaml:{parse},marked:{marked},
+    './post-sources':postFixture(root),'node:crypto':{createHash},yaml:{parse},'./article-markdown.mjs':{renderArticleMarkdown},
     ...Object.fromEntries(Object.entries(dictionaries).map(([lang,value])=>[`../data/${lang}.yml?raw`,value])),
     ...Object.fromEntries(['legacy-post-html','legacy-post-hashes','legacy-post-body-hashes'].map(name=>[`../data/${name}.json`,JSON.parse(read(`src/data/${name}.json`))])),
-    '../data/post-covers':{defaultPostCover:'/img/blog.jpg',postCovers:{}}
+    '../data/post-covers.mjs':postCovers
   });
 }
 const publicContent=content();

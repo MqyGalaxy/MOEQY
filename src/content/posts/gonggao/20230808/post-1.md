@@ -1,4 +1,6 @@
 ---
+coverIllustration: language
+coverTone: aqua
 title: 帮助我们完善翻译！
 date: 2023/08/08 11:29:00
 lang: zh-CN

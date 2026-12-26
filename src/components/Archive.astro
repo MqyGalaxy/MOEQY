@@ -4,13 +4,57 @@ import { ui, link, translations } from '../lib/content';
 import { archiveData, type Route } from '../lib/routes';
 import NewsCards from './NewsCards.astro';
 import PageHeading from './PageHeading.astro';
+import '../styles/catalog-controls.css';
+import '../styles/archive.css';
 interface Props { route: Route; }
-const { route } = Astro.props; const { lang } = route; const t = translations[lang];
+const { route } = Astro.props;
+const { lang } = route;
+const t = translations[lang];
 const data = archiveData(route);
-const cats = [ ['archives',t.archive.all], [`categories/${lang !== 'zh-CN'?'news':'gonggao'}`, t.archive.news], [`categories/${lang !== 'zh-CN'?'products':'chanpin'}`, t.archive.products] ];
+const categories = [
+  { href: 'archives', label: t.archive.all, icon: 'grid', active: !data.category },
+  { href: lang === 'zh-CN' ? 'categories/gonggao' : 'categories/news', label: t.archive.news, icon: 'announcement', active: ['gonggao', 'news'].includes(data.category ?? '') },
+  { href: lang === 'zh-CN' ? 'categories/chanpin' : 'categories/products', label: t.archive.products, icon: 'gamepad', active: ['chanpin', 'products', 'work'].includes(data.category ?? '') },
+] as const;
+const scope = data.tag ? ui(lang, 'Tag ', '标签 ') + data.tag : data.period;
+const pages = Array.from({ length: data.totalPages }, (_, i) => i + 1);
 ---
-<PageHeading mascot="smile" title="NEWS" subtitle={`${t.index.news}${data.period ? ' / '+data.period : ''}${data.tag ? ' / '+(ui(lang, 'Tag ', '标签 '))+data.tag : ''}`} eyebrow="LITTLE STEPS, NEW STORIES" />
-<section class="section"><nav class="archive-tabs" aria-label={ui(lang, 'News categories', '新闻分类')}>{cats.map(([href,label]) => <a href={link(lang,href)} aria-current={(href==='archives' ? !data.category : href.endsWith('/'+data.category)) ? 'page' : undefined}>{label}</a>)}</nav>
-  {data.posts.length ? <NewsCards posts={data.posts} lang={lang} /> : <p class="empty-state">{ui(lang, 'No posts in this archive yet.', '这个归档暂无文章。')} <a href={link(lang,'archives')}>{t.archive.all} <Icon name="arrow" direction="up-right" /></a></p>}
-  {data.totalPages>1 && <nav class="pagination" aria-label={ui(lang, 'Pagination', '分页')}>{Array.from({length:data.totalPages},(_,i) => i+1).map(page => page===data.page ? <span aria-current="page">{page}</span> : <a href={link(lang,data.base+(page>1?`/page/${page}`:''))} aria-label={`${ui(lang, 'Page', '第')} ${page} ${lang === 'zh-CN'?'页':''}`}>{page}</a>)}</nav>}
+<PageHeading class="archive-heading" mascot="smile" title="NEWS" subtitle={[t.index.news, scope].filter(Boolean).join(' / ')} eyebrow="LITTLE STEPS, NEW STORIES">
+  <svg class="archive-flight" viewBox="0 0 490 142" fill="none" aria-hidden="true" focusable="false">
+    <path d="M4 110C68 135 156 105 183 59C201 19 145 16 157 70C171 125 253 145 307 74" stroke="#f299b9" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 9" />
+    <g stroke-linejoin="round">
+      <path fill="#84d8d8" d="M303 59 388 26 347 97 337 74 319 86 322 69Z" />
+      <path fill="white" stroke="white" stroke-width="9" d="M298 52 383 19 342 90 332 67 314 79 317 62Z" />
+      <path fill="#ffaccd" stroke="#ffaccd" stroke-width="4" d="M298 52 383 19 342 90 332 67 314 79 317 62Z" />
+      <path fill="#eb5990" d="M317 62 383 19 332 67 314 79Z" />
+      <path fill="#fff0f6" d="M383 19 325 64 314 79 317 62Z" />
+    </g>
+    <path fill="#ffcb52" d="M103 51q2 12 11 14-9 2-11 14-2-12-11-14 9-2 11-14m310 28q3 15 14 17-11 2-14 17-3-15-14-17 11-2 14-17" />
+    <path fill="#65cccd" d="m244 42 10-7 5 7 6-5 7 10-17 12z" />
+  </svg>
+</PageHeading>
+<section class="section news-archive" aria-label={t.index.news}>
+  <div class="archive-toolbar">
+    <nav class="catalog-categories archive-tabs" aria-label={ui(lang, 'News categories', '新闻分类')}>
+      {categories.map(({ href, label, icon, active }) => (
+        <a href={link(lang, href)} aria-current={active ? 'page' : undefined}><Icon name={icon} />{label}</a>
+      ))}
+    </nav>
+    <span class="catalog-count"><b>{data.count}</b> {data.count === 1 ? t.archive.post : t.archive.posts}</span>
+  </div>
+  {data.posts.length ? <NewsCards posts={data.posts} lang={lang} /> : (
+    <div class="archive-empty">
+      <Icon name="mail" />
+      <p>{ui(lang, 'No posts in this archive yet.', '这个归档暂无文章。')}</p>
+      {data.base !== 'archives' && <a class="pill-button small" href={link(lang, 'archives')}>{t.article.backArchive}<Icon name="arrow" direction="right" /></a>}
+    </div>
+  )}
+  {data.totalPages > 1 && (
+    <nav class="pagination" aria-label={ui(lang, 'Pagination', '分页')}>
+      {pages.map(page => page === data.page
+        ? <span aria-current="page">{page}</span>
+        : <a href={link(lang, data.base + (page > 1 ? `/page/${page}` : ''))} aria-label={`${ui(lang, 'Page', '第')} ${page}${lang === 'zh-CN' ? ' 页' : ''}`}>{page}</a>
+      )}
+    </nav>
+  )}
 </section>
