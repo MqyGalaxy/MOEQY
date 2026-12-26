@@ -6,7 +6,8 @@ import { parse } from 'yaml';
 import { createHash } from 'node:crypto';
 import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import { versionedUrl } from './icon-assets.mjs';
-import { resolvePostCover } from '../src/data/post-covers.mjs';
+import { colorizeCovers, resolvePostCover } from '../src/data/post-covers.mjs';
+import { pickupText } from '../src/lib/pickup-data.mjs';
 const root = path.resolve('dist');
 const walk = dir => fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
 const clean = s => s.replace(/\s+/g,'').replaceAll('↗','').trim();
@@ -136,15 +137,17 @@ const sourcePosts=walk('src/content/posts').filter(f=>f.endsWith('.md')).filter(
 const coverSprite=versionedUrl('/img/icon/news.svg',root);
 function checkCovers($, selector, expectedPosts) {
   const cards=$(selector);
+  const covers=colorizeCovers(expectedPosts.map(resolvePostCover));
   assert.equal(cards.length,expectedPosts.length,selector);
   cards.each((index,el)=>{
-    const post=expectedPosts[index], expected=resolvePostCover(post), cover=$(el).find('.post-cover');
+    const post=expectedPosts[index], expected=covers[index], cover=$(el).find('.post-cover');
     assert.equal(cover.length,1,post.slug);
+    assert.equal(cover.attr('data-cover-tone'),expected.tone,post.slug);
+    if ($(el).is('.archive-news-card')) assert.equal($(el).attr('data-cover-tone'),expected.tone,post.slug);
     if(expected.image){
       const src=cover.find('img').attr('src');
       assert.equal(src?.split('?')[0],expected.image,post.slug);
     }else{
-      assert.equal(cover.attr('data-cover-tone'),expected.tone,post.slug);
       assert.equal(cover.find('.news-illustration use').last().attr('href'),coverSprite+'#'+expected.illustration,post.slug);
     }
   });
@@ -177,6 +180,41 @@ for(const lang of ['','en/']){
 const zhCount=postMetadata.filter(p=>p.lang==='zh-CN').length,enCount=postMetadata.filter(p=>p.lang==='en').length,tagCount=postMetadata.filter(p=>p.lang==='zh-CN' && (p.tag || p.tags || []).map(String).includes('1')).length;
 const expectedCounts={'/archives/':Math.min(6,zhCount),'/archives/page/2/':Math.min(6,zhCount>6?zhCount-6:zhCount),'/tags/1/':Math.min(6,tagCount),'/tags/1/page/2/':Math.min(6,tagCount>6?tagCount-6:tagCount),'/en/archives/':Math.min(6,enCount)};
 for(const [route,count] of Object.entries(expectedCounts))assert.equal(load(fs.readFileSync(resolveUrl(route),'utf8'))('.news-row, .archive-news-card').length,count,`Legacy pagination: ${route}`);
+const configuredPickups=JSON.parse(fs.readFileSync('src/data/pickups.json','utf8')).filter(item=>item.enabled!==false);
+const rotation=JSON.parse(fs.readFileSync('src/data/pickup-settings.json','utf8'));
+assert.ok(configuredPickups.length,'At least one enabled PICK UP visual');
+for(const [lang,prefix] of [['zh-CN',''],['en','en/'],['ja','ja/']]){
+  const home=load(fs.readFileSync(resolveUrl('/'+prefix),'utf8'));
+  const items=JSON.parse(home('[data-pickup-data]').text());
+  const dictionary=parse(fs.readFileSync(`src/data/${lang}.yml`,'utf8'));
+  assert.deepEqual(items.map(item=>item.id),configuredPickups.map(item=>item.id),'Enabled PICK UP order');
+  assert.equal(new Set(items.map(item=>item.id)).size,items.length);
+  assert.equal(home('[data-pickup-select]').length,items.length);
+  assert.equal(home('#pickup').attr('data-interval'),String(rotation.interval));
+  assert.equal(home('#pickup').attr('data-autoplay'),String(rotation.autoplay));
+  for(const [index,item] of items.entries()){
+    const config=configuredPickups[index],copy=pickupText(config,lang,dictionary);
+    assert.equal(item.title,copy.title);
+    assert.equal(item.description,copy.description);
+    assert.equal(item.href,copy.href);
+    assert.equal(item.titleHref,copy.titleHref||copy.href);
+    assert.equal(item.poster,config.poster);
+    assert.equal(item.video,config.video);
+    for(const url of [item.poster,item.video,item.href,item.titleHref].filter(value=>value?.startsWith('/')))
+      assert.ok(fs.existsSync(resolveUrl(url)),`Missing PICK UP resource: ${url}`);
+    assert.ok(item.title && item.description && item.cta && item.category && item.status,'Complete PICK UP copy');
+  }
+  const first=items[0];
+  assert.equal(clean(home('#pickup h1').text()),clean(first.title));
+  assert.equal(home('#pickup h1 a').attr('href'),first.titleHref);
+  assert.equal(home('#pickup .feature-button').attr('href'),first.href);
+  assert.equal(clean(home('.pickup-description').text()),clean(first.description));
+  assert.equal(clean(home('#pickup-introduction>p').text()),clean(first.description));
+  assert.equal(home('#pickup .pickup-meta time').attr('datetime'),first.date);
+  assert.equal(home('#pickup video source').attr('src'),first.video);
+  assert.equal(home('#pickup .pickup-poster').attr('src'),first.poster);
+  assert.equal(home('#pickup [data-video-open]').attr('data-player'),first.player);
+}
 for(const prefix of ['', 'en/']){
   const home=load(fs.readFileSync(resolveUrl('/'+prefix),'utf8'));
   const about=load(fs.readFileSync(resolveUrl('/'+prefix+'about/'),'utf8'));
@@ -222,20 +260,7 @@ for(const prefix of ['', 'en/']){
   assert.equal(home('[data-video-surface] .pickup-word-main').text(),'PICKUP');
   assert.equal(home('.pickup-graphic').attr('aria-hidden'),'true');
   assert.equal(home('#pickup h1').length,1);
-  const pickupItems=JSON.parse(home('[data-pickup-data]').text());
-  assert.equal(pickupItems.length,3,'Three configured PICK UP visuals');
-  assert.equal(new Set(pickupItems.map(item=>item.id)).size,3,'Stable unique PICK UP IDs');
-  assert.equal(home('[data-pickup-select]').length,3);
   assert.equal(home('[data-pickup-select][aria-pressed="true"]').length,1);
-  pickupItems.forEach(item=>{
-    for(const asset of [item.poster,item.video].filter(Boolean)) assert.ok(fs.existsSync(resolveUrl(asset)),`Missing PICK UP media: ${asset}`);
-    if(item.href.startsWith('/')) assert.ok(fs.existsSync(resolveUrl(item.href)),`Missing PICK UP destination: ${item.href}`);
-    assert.ok(item.title && item.description && item.cta,'Complete PICK UP copy');
-  });
-  const homeCopy=parse(fs.readFileSync(`src/data/${prefix ? 'en' : 'zh-CN'}.yml`,'utf8')).index;
-  assert.equal(clean(home('#pickup h1').text()),clean(homeCopy.title));
-  assert.equal(clean(home('.pickup-description').text()),clean(homeCopy.text));
-  assert.equal(clean(home('#pickup-introduction>p').text()),clean(homeCopy.text));
   assert.equal(home('.pickup-summary').length,0);
   assert.equal(home('[data-introduction-open]').length,3);
   assert.equal(home('.pickup-note-board .pickup-note-works').attr('href'),'#works');
@@ -245,8 +270,6 @@ for(const prefix of ['', 'en/']){
   assert.equal(home('.pickup-note-empty').attr('aria-hidden'),'true');
   assert.equal(home('.pickup-expand .ui-icon use').attr('href'),versionedUrl('/img/icon/library.svg')+'#icon-window-down');
   home('[data-introduction-open]').each((_,trigger) => assert.equal(home(trigger).attr('href'),home('.pickup-actions .feature-button').attr('href')));
-  assert.equal(home('#pickup .pickup-meta time').attr('datetime'),'2024-02-10');
-  assert.equal(home('#pickup video source').attr('src'),'/img/MyBlog2024.webm');
   assert.equal(home('.pickup-scroll').attr('href'),'#introduction');
   assert.equal(home('.pickup-scroll .ui-icon use').attr('href'),extensions+'#icon-scroll-down');
   assert.equal(home('.brand-white').attr('src'),'/images/moeqy-fff-logo.svg');

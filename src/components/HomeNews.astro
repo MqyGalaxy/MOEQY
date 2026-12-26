@@ -1,16 +1,18 @@
 ---
 import Icon from './Icon.astro';
 import PostCover from './PostCover.astro';
+import { colorizeCovers } from '../data/post-covers.mjs';
 import { ui, postLink, type Lang, type Post } from '../lib/content';
 interface Props { posts: Post[]; lang: Lang; }
 const { posts, lang } = Astro.props;
+const covers = colorizeCovers(posts.map(post => post.cover));
 ---
 <div class="home-news-stage">
   {posts.length === 0 && <p class="news-empty">{ui(lang, 'No posts in this archive yet.', '此目录暂无文章。', 'No posts in this archive yet. (2)')}</p>}
   <ul class="home-news-cards" aria-label={ui(lang, 'Latest news', '最新消息')}>
-    {posts.map(post => <li class="home-news-item">
+    {posts.map((post, index) => <li class="home-news-item">
       <a class="home-news-card" href={postLink(post, lang)}>
-        <PostCover class="home-news-cover" cover={post.cover}>
+        <PostCover class="home-news-cover" cover={covers[index]}>
           <span class="home-news-arrow" aria-hidden="true"><Icon name="arrow" direction="up-right" /></span>
         </PostCover>
         <div class="home-news-meta"><time datetime={post.date}>{post.date.replaceAll('-', '.')}</time><span>{post.category}</span></div>

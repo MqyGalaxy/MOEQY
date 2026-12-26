@@ -116,6 +116,42 @@ test('Language links open the Japanese translation when published and the archiv
   }
 });
 
+test('News and products paginate independently for each language, including pinned posts and legacy category URLs',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'moeqy-categories-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const dir=path.join(root,'src/content/posts');
+  fs.mkdirSync(dir,{recursive:true});
+  for(const [lang,category,count] of [['en','News',7],['ja','お知らせ',6],['en','Products',1],['ja','作品',8],['zh-CN','公告',2]]){
+    for(let i=1;i<=count;i++){
+      const slug=`${lang}-${category}-${i}`;
+      fs.writeFileSync(path.join(dir,slug+'.md'),`---\ntitle: ${slug}\ndate: 2026-01-0${i}\nlang: ${lang}\ncategories: [${category}]\npinned: ${i===1}\n---\nBody`);
+    }
+  }
+  const data=content(root),generated=paths(data);
+  const pages=new Map(generated.routes.map(route=>[route.path,route]));
+  for(const [base,lang,category,count] of [
+    ['en/categories/news','en','News',7],['ja/categories/news','ja','お知らせ',6],
+    ['en/categories/products','en','Products',1],['ja/categories/products','ja','作品',8],
+    ['ja/categories/work','ja','作品',8],['categories/news','zh-CN','公告',2],['en/categories/gonggao','en','News',7],
+  ]){
+    const seen=[];
+    const total=Math.ceil(count/6);
+    for(let page=1;page<=total;page++){
+      const route=page===1?base:`${base}/page/${page}`;
+      assert.ok(pages.has(route),route);
+      const result=generated.archiveData(pages.get(route));
+      assert.deepEqual([result.count,result.page,result.totalPages],[count,page,total],route);
+      assert.equal(result.posts.length,Math.min(6,count-seen.length),route);
+      seen.push(...result.posts.map(post=>post.slug));
+    }
+    assert.deepEqual(seen,Array.from({length:count},(_,i)=>`${lang}-${category}-${i===0?1:count-i+1}`),base);
+    assert.equal(pages.has(`${base}/page/${total+1}`),false,base);
+  }
+  assert.equal(data.alternateSlug('categories/gonggao/page/2','en'),'categories/news');
+  assert.equal(data.alternateSlug('categories/news/page/2','ja'),'categories/news');
+  assert.equal(data.alternateSlug('categories/products/page/2','zh-CN'),'categories/chanpin');
+});
+
 test('New Japanese articles publish at Japanese routes and bind to public translations; drafts and unlinking keep archive fallback',t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'moeqy-ja-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

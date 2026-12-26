@@ -1,6 +1,5 @@
 ---
 coverIllustration: launch
-coverTone: aqua
 title: MoeQY 新主页开放
 date: 2022/02/12 14:00:00
 lang: zh-CN

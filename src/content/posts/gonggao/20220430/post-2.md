@@ -1,6 +1,5 @@
 ---
 coverIllustration: policy
-coverTone: pink
 title: MoeQY 隐私协议更新说明
 date: 2022/04/30 09:35:00
 lang: zh-CN

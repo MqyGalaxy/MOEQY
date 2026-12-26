@@ -1,6 +1,5 @@
 ---
 coverIllustration: replies
-coverTone: pink
 title: MoeQY 评论回复自动邮件说明
 date: 2022/04/30 09:30:00
 lang: zh-CN

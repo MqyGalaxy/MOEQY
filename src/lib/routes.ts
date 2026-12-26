@@ -3,6 +3,7 @@ import { posts, postsFor, type Lang, type Post } from './content';
 import { works, selectWorks, type Work } from './works';
 export type Route = { path: string; lang: Lang; slug: string; kind: 'home' | 'archive' | 'article' | 'document' | 'faq' | 'feedback' | 'game' | 'works' | 'work-detail'; post?: Post; work?: Work; };
 const paths = new Set(legacyRoutes.map(p => p.replace(/^\/+|\/+$/g, '')).filter(p => p && p !== 'en' && !p.endsWith('.html')));
+const categoryAliases = [['gonggao', 'news'], ['chanpin', 'products', 'work']];
 for (const prefix of ['', 'en/']) {
   for (const slug of ['about','privacy','help/translate','faq','feedback','conceptsgame','archives','pages','categories/work','page/2']) paths.add(prefix+slug);
   for (const post of posts.filter(post => post.lang !== 'ja')) {
@@ -11,8 +12,6 @@ for (const prefix of ['', 'en/']) {
   }
   paths.add(`${prefix}works`);
   for (const work of selectWorks(works)) paths.add(`${prefix}works/${work.id}`);
-  const lang = prefix ? 'en' : 'zh-CN';
-  for (let i=2; i<=Math.ceil(postsFor(lang).length/10); i++) paths.add(`${prefix}archives/page/${i}`);
 }
 // Japanese routes contain only Japanese articles, never legacy article mirrors.
 for (const slug of ['about','privacy','help/translate','faq','feedback','conceptsgame','archives','pages','categories/work','categories/news','categories/products','works']) paths.add('ja/'+slug);
@@ -50,16 +49,16 @@ export function archiveData(route: Route) {
   const tag = slug.match(/^tags\/([^/]+)/)?.[1];
   const period = slug.match(/^archives\/(\d{4})(?:\/(\d{2}))?/);
   if (category) {
-    const categories = category === 'work' ? ['chanpin','products'] : [category];
-    list = posts.filter(p => categories.includes(p.categorySlug));
-    if (category === 'work' || lang === 'ja') list = list.filter(p => p.lang === lang);
+    // Legacy category aliases share the same language-scoped list as the main tabs.
+    const categories = categoryAliases.find(group => group.includes(category)) ?? [category];
+    list = list.filter(p => categories.includes(p.categorySlug));
   }
   if (tag) list = list.filter(p => p.tags.includes(tag));
   if (period) list = list.filter(p => p.date.startsWith(period[1]+(period[2] ? '-'+period[2] : '')));
   // Stable sort a filtered copy before pagination. Latest-news feeds stay chronological.
   list.sort((a, b) => Number(b.pinned) - Number(a.pinned));
   const count = list.length;
-  const pageSize = slug === 'pages' ? Math.max(1,count) : slug.startsWith('archives') || slug.startsWith('tags') ? 6 : 10;
+  const pageSize = slug === 'pages' ? Math.max(1, count) : 6;
   const totalPages = Math.max(1, Math.ceil(count/pageSize));
   const page = Math.min(totalPages, Number(slug.match(/\/page\/(\d+)/)?.[1] || 1));
   return { posts: list.slice((page-1)*pageSize, page*pageSize), count, page, totalPages, category, tag, period: period ? period[1]+(period[2] ? '.'+period[2] : '') : '', base: slug.replace(/\/page\/\d+$/, '') };

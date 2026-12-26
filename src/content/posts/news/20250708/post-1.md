@@ -1,6 +1,5 @@
 ---
 coverIllustration: privacy
-coverTone: pink
 title: Privacy Policy Update
 date: 2025/07/08 21:30:00
 lang: en

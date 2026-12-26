@@ -1,22 +1,22 @@
 ---
 import Icon from './Icon.astro';
 import { getPickups } from '../lib/pickups';
-import { ui, translations, link, type Lang } from '../lib/content';
+import { ui, type Lang } from '../lib/content';
+import rotation from '../data/pickup-settings.json';
 import '../styles/pickup.css';
 interface Props { lang: Lang; }
 const { lang } = Astro.props;
-const t = translations[lang];
-const en = lang === 'en';
 const pickups = getPickups(lang);
 const first = pickups[0];
-const eventLink = lang === 'ja' ? 'https://blog.moeqy.com/Chinese-New-Year/' : link(lang, en ? 'products/20240210/post-1' : 'chanpin/20240210/post-1');
+const eventLink = first.href;
+const external = (href: string) => /^https?:/i.test(href) ? {target: '_blank', rel: 'noopener noreferrer'} : {};
 // The same control points drive both SVG clipping and the fixed header's boundary check.
 const desktopCurve = [[0,.965],[.08,.965],[.16,.965],[.24,.965],[.40,.965],[.39,.54],[.56,.54],[.70,.54],[.86,.54],[1,.54]];
 const mobileCurve = [[0,1],[0.106666667,1],[0.213333333,1],[0.32,1],[0.325904998,1],[0.331694846,0.998899973],[0.336728696,0.996821674],[0.389576232,0.975002796],[0.442423768,0.953183918],[0.495271304,0.931365041],[0.500305154,0.929286742],[0.506095002,0.928186715],[0.512,0.928186715],[0.674666667,0.928186715],[0.837333333,0.928186715],[1,0.928186715]];
 const curvePath = (points: number[][]) => `M0 0 L${points[0].join(' ')} ${points.slice(1).map((p,i) => `${i % 3 === 0 ? 'C' : ''}${p.join(' ')}`).join(' ')} L1 0 Z`;
 const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points.slice(1).map((p,i) => `${i % 3 === 0 ? 'C' : ''}${p.join(' ')}`).join(' ')} L1 1 Z`;
 ---
-<section id="pickup" class="section pickup-section" data-pickup-id={first.id} data-lang={lang} data-pickup-media="video">
+<section id="pickup" class="section pickup-section" data-pickup-id={first.id} data-lang={lang} data-pickup-media={first.video ? 'video' : 'image'} data-interval={rotation.interval} data-autoplay={String(rotation.autoplay)}>
   <script is:inline type="application/json" data-pickup-data set:html={JSON.stringify(pickups).replaceAll('<', '\\u003c')} />
   <svg class="pickup-clips" width="0" height="0" aria-hidden="true" focusable="false"><defs>
     <clipPath id="pickup-curve" clipPathUnits="objectBoundingBox"><path d={curvePath(desktopCurve)} /></clipPath>
@@ -24,7 +24,7 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
   </defs></svg>
   <div class="pickup-video" data-video-surface data-curve={JSON.stringify(desktopCurve)} data-mobile-curve={JSON.stringify(mobileCurve)}>
     <img class="pickup-poster" src={first.poster} alt="" width="1600" height="900" fetchpriority="high" />
-    <video autoplay muted loop playsinline preload="metadata" poster={first.poster} aria-hidden="true"><source src={first.video} type="video/webm" /></video>
+    <video hidden={!first.video} autoplay muted loop playsinline preload="metadata" poster={first.poster} aria-hidden="true">{first.video && <source src={first.video} type={/\.mp4$/i.test(first.video) ? 'video/mp4' : 'video/webm'} />}</video>
     <div class="pickup-wipe" aria-hidden="true">
       <i></i><i></i><i></i><i></i><i></i>
     </div>
@@ -68,7 +68,7 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
     </g>
   </svg>
   <div class="pickup-note-board" role="group" aria-label={ui(lang, 'Explore this PICK UP', '探索当前 PICK UP')}>
-    <button type="button" class="pickup-note pickup-play" data-video-open data-player={first.player} hidden={!first.video || !first.player} aria-label={first.mediaLabel} aria-haspopup="dialog" aria-controls="video-dialog">
+    <button type="button" class="pickup-note pickup-play" data-video-open data-player={first.player} data-watch-href={first.watchHref} hidden={!first.video || !first.player} aria-label={first.mediaLabel} aria-haspopup="dialog" aria-controls="video-dialog">
       <span class="pickup-note-heading">PLAY MOVIE</span>
       <span class="pickup-note-art pickup-note-film"><img src={first.poster} alt="" width="320" height="180" /><span class="pickup-note-corner" aria-hidden="true"><Icon name="play" /></span></span>
       <span class="pickup-note-caption"><Icon name="heart" /><span>{ui(lang, 'Featured film', '播放精选影片')}</span><small>01</small></span>
@@ -87,7 +87,7 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
   </div>
   <div class="pickup-visual-change" data-pickup-controls hidden>
     <div class="pickup-visual-layout">
-    <div class="pickup-visual-thumbs" role="group" aria-label={ui(lang, 'Choose a PICK UP', '选择 PICK UP')}>
+    <div class="pickup-visual-thumbs" data-scroll={pickups.length > 3 ? 'true' : undefined} role="group" aria-label={ui(lang, 'Choose a PICK UP', '选择 PICK UP')}>
       {pickups.map((item,index) => <button type="button" data-pickup-select={index} aria-pressed={index===0} aria-label={`${String(index+1).padStart(2,'0')} / ${item.title}`} aria-controls="pickup-copy" tabindex={index===0 ? 0 : -1}><span class="pickup-visual-image"><img src={item.poster} alt="" width="150" height="80" loading="eager" /></span></button>)}
     </div>
     <div class="pickup-visual-meter-group">
@@ -101,7 +101,7 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
     <div class="pickup-copy-layout">
     <div class="pickup-decor" aria-hidden="true"><i class="pickup-dots"></i><i class="pickup-disc"></i><i class="pickup-paper"></i><i class="pickup-heart"></i></div>
     <div class="pickup-meta">
-      <span class="tag">{t.index.tag.product}</span><time datetime="2024-02-10">2024.02.10</time>
+      <span class="tag">{first.category}</span>{first.date ? <time datetime={first.date}>{first.status}</time> : <span class="pickup-status">{first.status}</span>}
       <svg class="pickup-triangles" viewBox="0 0 234 168" aria-hidden="true" focusable="false">
         <defs>
           <pattern id="pickup-heart-print" patternUnits="userSpaceOnUse" width="22" height="22" x="1" y="4">
@@ -116,13 +116,13 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
         <g color="#ffcb32"><use href="#pickup-gold" /><use href="#pickup-gold" fill="url(#pickup-heart-print)" /></g>
       </svg>
     </div>
-    <h1 title={t.index.title}><a href="https://blog.moeqy.com/Chinese-New-Year/" target="_blank" rel="noopener noreferrer">{t.index.title}</a></h1>
+    <h1 title={first.title}><a href={first.titleHref} {...external(first.titleHref)}>{first.title}</a></h1>
     <div class="pickup-description-wrap" data-truncated="true">
-      <p class="pickup-description">{t.index.text}</p>
+      <p class="pickup-description">{first.description}</p>
       <a class="pickup-expand" href={eventLink} data-introduction-open aria-label={ui(lang, 'Read full introduction', '阅读完整活动介绍')} title={ui(lang, 'Read full introduction', '阅读完整活动介绍')} aria-haspopup="dialog" aria-controls="pickup-introduction"><Icon name="expand" /></a>
     </div>
     <div class="pickup-actions">
-      <a class="pill-button feature-button" href={eventLink}>{ui(lang, 'View the event', '查看活动详情')}<span aria-hidden="true"><Icon name="arrow" direction="up-right" /></span></a>
+      <a class="pill-button feature-button" href={eventLink} {...external(eventLink)}>{first.cta}<span aria-hidden="true"><Icon name="arrow" direction="up-right" /></span></a>
       <a class="pickup-read-more" href={eventLink} data-introduction-open aria-haspopup="dialog" aria-controls="pickup-introduction">{ui(lang, 'Read more', '活动介绍')}<span aria-hidden="true"><Icon name="expand" /></span></a>
       <a class="pickup-scroll" href="#introduction" aria-label="SCROLL DOWN">
         <span class="pickup-scroll-label">SCROLL DOWN</span>
@@ -134,10 +134,10 @@ const paperPath = (points: number[][]) => `M0 1 L${points[0].join(' ')} ${points
 </section>
 <dialog class="pickup-introduction" id="pickup-introduction" aria-labelledby="pickup-introduction-title">
   <button class="dialog-close" data-close-dialog aria-label={ui(lang, 'Close introduction', '关闭活动介绍')}><Icon name="close" /></button>
-  <div class="pickup-meta"><span class="tag">{t.index.tag.product}</span><time datetime="2024-02-10">2024.02.10</time></div>
-  <h2 id="pickup-introduction-title">{t.index.title}</h2>
-  <p>{t.index.text}</p>
-  <a class="pill-button" href={eventLink}>{ui(lang, 'View the event', '查看活动详情')}<span aria-hidden="true"><Icon name="arrow" direction="up-right" /></span></a>
+  <div class="pickup-meta"><span class="tag">{first.category}</span>{first.date ? <time datetime={first.date}>{first.status}</time> : <span class="pickup-status">{first.status}</span>}</div>
+  <h2 id="pickup-introduction-title">{first.title}</h2>
+  <p>{first.description}</p>
+  <a class="pill-button" href={eventLink} {...external(eventLink)}>{first.cta}<span aria-hidden="true"><Icon name="arrow" direction="up-right" /></span></a>
 </dialog>
 <noscript><nav class="pickup-fallback section" aria-label="PICK UP">{pickups.map(item => <a href={item.href}>{item.title}<Icon name="arrow" direction="up-right" /></a>)}</nav></noscript>
 <script>import '../scripts/pickup';</script>

@@ -36,7 +36,7 @@ export function createStudioServer(root, port=4322) {
         // A separate route makes review fail safely if an older server serves the new UI.
         const reviewing=url.pathname.startsWith('/api/review/');
         const target=reviewing ? reviewer : store;
-        const handlers={ '/api/post':target.savePost,'/api/work':target.saveWork,'/api/notice':target.saveNotice,'/api/dictionary':target.saveDictionary,'/api/locale':target.addLocale,'/api/upload':target.upload,'/api/article-relations':target.saveRelations,'/api/article-paths':target.savePaths };
+        const handlers={ '/api/post':target.savePost,'/api/work':target.saveWork,'/api/pickups':target.savePickups,'/api/notice':target.saveNotice,'/api/dictionary':target.saveDictionary,'/api/locale':target.addLocale,'/api/upload':target.upload,'/api/article-relations':target.saveRelations,'/api/article-paths':target.savePaths };
         if(url.pathname==='/api/preview') {
           if(typeof input.body!=='string' || input.body.length>1_000_000)fail('正文过长');
           // Rendered in a sandboxed iframe with scripts/forms/navigation disabled.
@@ -50,7 +50,24 @@ export function createStudioServer(root, port=4322) {
       }
       if(req.method!=='GET')fail('请求方法不支持',405);
       let file;
-      if(url.pathname==='/home-notice.css') {
+      if(url.pathname==='/pickup-data.mjs') {
+        file=store.safe('src/lib/pickup-data.mjs');
+      } else if(url.pathname==='/pickup-editor.js') {
+        file=store.safe('tools/content-studio/pickup-editor.js');
+      } else if(url.pathname.startsWith('/media/')) {
+        const relative=decodeURIComponent(url.pathname.slice(7));
+        if(!/\.(webm|mp4)$/i.test(relative))fail('仅提供背景视频',404);
+        file=store.safe('public/'+relative);
+        const stat=fs.statSync(file,{throwIfNoEntry:false});
+        if(!stat?.isFile())fail('视频不存在',404);
+        const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+        const start=Number(range?.[1] || 0),end=Math.min(Number(range?.[2] || stat.size-1),stat.size-1);
+        if(start>end)fail('视频范围无效',416);
+        res.setHeader('Accept-Ranges','bytes');
+        if(range)res.setHeader('Content-Range',`bytes ${start}-${end}/${stat.size}`);
+        res.writeHead(range ? 206 : 200,{'Content-Type':/\.webm$/i.test(relative)?'video/webm':'video/mp4','Content-Length':end-start+1});
+        return fs.createReadStream(file,{start,end}).pipe(res);
+      } else if(url.pathname==='/home-notice.css') {
         file=store.safe('src/styles/home-notice.css');
       } else if(url.pathname==='/article-button.css') {
         file=store.safe('src/styles/article-button.css');

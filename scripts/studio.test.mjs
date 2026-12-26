@@ -17,6 +17,8 @@ import { Window } from 'happy-dom';
 import http from 'node:http';
 import * as buttonHelpers from '../src/lib/article-button.mjs';
 import * as relationHelpers from '../tools/content-studio/article-relations.mjs';
+import { validatePickups } from '../src/lib/pickup-data.mjs';
+import { mountPickupEditor } from '../tools/content-studio/pickup-editor.js';
 
 function fixture(t){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'moeqy-studio-'));
@@ -231,8 +233,8 @@ test('Public post loader excludes future-language drafts, uses explicit covers a
   assert.deepEqual([...ids('archives'),...ids('archives/page/2'),...ids('archives/page/3')],[7,13,0,1,2,3,4,5,6,8,9,10,11,12,14]);
   assert.equal(postFixtures[0].slug,'stories/new-0');
 });
-async function studioUI(t){
-  const {store,root}=fixture(t);const reviewer=createStore(root,{reviewOnly:true});
+async function studioUI(t,project=fixture(t)){
+  const {store,root}=project;const reviewer=createStore(root,{reviewOnly:true});
   const window=new Window({url:'http://127.0.0.1:4322/',settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});
   t.after(()=>window.happyDOM.abort());window.structuredClone=structuredClone;
   window.document.write(fs.readFileSync('tools/content-studio/index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,''));
@@ -241,8 +243,10 @@ async function studioUI(t){
     const target=url.startsWith('/api/review/')?reviewer:store;
     url=url.replace('/api/review/','/api/');
     const routes={'/api/state':()=>({...store.snapshot(),token:'test'}),'/api/article-paths':()=>target.savePaths(input),'/api/work':()=>target.saveWork(input),'/api/notice':()=>target.saveNotice(input),'/api/post':()=>target.savePost(input),'/api/dictionary':()=>target.saveDictionary(input),'/api/locale':()=>target.addLocale(input),'/api/upload':()=>target.upload(input),'/api/preview':()=>({html:renderArticleMarkdown(input.body)})};
+    routes['/api/pickups']=()=>target.savePickups(input);
     try{const result=routes[url]();return {ok:true,json:async()=>({...result,canReview:true})};}catch(error){return {ok:false,json:async()=>({error:error.message})};}
   };
+  window.mountPickupEditor=mountPickupEditor;window.validatePickups=validatePickups;
   window.__paths=paths;window.__postCovers=postCovers;window.__relationHelpers=relationHelpers;window.__buttons=buttonHelpers;
   window.eval(`(()=>{const {postLanguage,postDate,postTime,postStatus,comparePosts,relationGroups}=window.__relationHelpers;const {buttonDestination,formatButton,parseButton}=window.__buttons;const paths=window.__paths;const postCovers=window.__postCovers;const mountRelationCanvas=()=>{};${fs.readFileSync('tools/content-studio/studio.js','utf8').replace(/^import .*;$/gm,'').replace('export {};','')}})()`);
   const flush=()=>new Promise(resolve=>setTimeout(resolve,10));await flush();
@@ -257,6 +261,96 @@ async function confirmChanges(d,flush){
   d.querySelector('#review-confirm').click();await flush();
   assert.equal(d.querySelector('#review-dialog').open,false);
 }
+function pickupFixture(t){
+  const project=fixture(t);
+  const {write}=project;
+  for(const code of ['zh-CN','en'])write('src/data/'+code+'.yml',
+    '# Keep this comment\nindex:\n  title: Event\n  text: Story\n  tag:\n    product: Work\nui:\n  View the event: Read\n  Watch the 2023 year-end video: Play\n');
+  const text=title=>({title,category:'News',status:'Current',description:'Test story',cta:'Read more'});
+  write('src/data/pickups.json',JSON.stringify([
+    {id:'event',source:'original-event',poster:'/cover.png',date:'2024-02-10',href:'/archives/',text:{'zh-CN':{},en:{}}},
+    {id:'example',poster:'/cover.png',href:'/works/',text:{'zh-CN':text('作品'),en:text('Works')}}
+  ]));
+  write('src/data/pickup-settings.json','{"autoplay":true,"interval":10}');
+  return project;
+}
+test('PICK UP safely reviews and saves order, rotation and linked event translations together',t=>{
+  const {store,root}=pickupFixture(t);
+  const reviewer=createStore(root,{reviewOnly:true});
+  const {pickups,revision}=store.snapshot();
+  assert.equal(pickups.items[0].text.en.title,'Event');
+  assert.equal(pickups.items[1].text.en.href,'/en/works/');
+  assert.deepEqual(reviewer.savePickups({pickups,revision}).files,[]);
+  pickups.items.reverse();
+  pickups.items[1].text.en.title='New event';
+  pickups.interval=6;pickups.autoplay=false;
+  const files=reviewer.savePickups({pickups,revision}).files.map(row=>row.file).sort();
+  assert.deepEqual(files,['src/data/en.yml','src/data/pickup-settings.json','src/data/pickups.json']);
+  assert.equal(store.snapshot().revision,revision);
+  assert.equal(fs.existsSync(path.join(root,'.content-studio')),false);
+  const result=store.savePickups({pickups,revision});
+  for(const file of files)assert.ok(fs.existsSync(path.join(root,result.backup,file)));
+  assert.match(fs.readFileSync(path.join(root,'src/data/en.yml'),'utf8'),/# Keep this comment/);
+  const fresh=store.snapshot();
+  assert.equal(fresh.pickups.items[0].id,'example');
+  assert.equal(fresh.pickups.items[1].text.en.title,'New event');
+  assert.equal(fresh.pickups.autoplay,false);
+  assert.equal(fresh.pickups.interval,6);
+  assert.throws(()=>store.savePickups({pickups,revision}),error=>error.status===409);
+});
+test('PICK UP rejects invalid media, destinations and incomplete live slides, while keeping disabled drafts',t=>{
+  const {store,root}=pickupFixture(t), reviewer=createStore(root,{reviewOnly:true});
+  const {pickups,revision}=store.snapshot();
+  function invalid(edit,pattern){
+    const next=structuredClone(pickups);
+    edit(next.items[0],next);
+    assert.throws(()=>reviewer.savePickups({pickups:next,revision}),pattern);
+  }
+  invalid((_,settings)=>settings.items=[],/至少/);
+  invalid((_,settings)=>settings.interval=0,/秒/);
+  invalid(row=>row.id='example',/重复/);
+  invalid(row=>row.date='2026-02-30',/日期/);
+  invalid(row=>row.text.en.title=' ',/标题/);
+  invalid(row=>row.poster='/absent.png',/图片/);
+  invalid(row=>row.text.en.href='javascript:void(0)',/链接/);
+  invalid(row=>row.text.en.titleHref='//example.org',/链接/);
+  invalid(row=>row.video='/missing.webm',/背景视频/);
+  invalid(row=>{row.video='/bg.webm';row.player='https://example.org/player.html?bvid=BV1g4421F7VL'},/播放器/);
+  pickups.items[1].enabled=false;pickups.items[1].text.en.description='';
+  store.savePickups({pickups,revision});
+  assert.equal(store.snapshot().pickups.items[1].enabled,false);
+  assert.throws(()=>store.upload({kind:'video',name:'fake.webm',data:'YmFk'}),/WebM/);
+  const video={kind:'video',name:'bg.webm',data:Buffer.from([26,69,223,163,...Buffer.from('webm')]).toString('base64')};
+  assert.equal(reviewer.upload(video).directory,'public/videos/uploads/');
+  assert.equal(fs.existsSync(path.join(root,'public/videos')),false);
+  const result=store.upload(video);
+  assert.ok(fs.existsSync(path.join(root,'public',result.path)));
+});
+test('PICK UP editor retains pending changes across languages and only saves after confirmation',async t=>{
+  const {store,d,change,flush}=await studioUI(t,pickupFixture(t));
+  const click=selector=>d.querySelector(selector).click();
+  const revision=store.snapshot().revision;
+  click('[data-section=pickups]');await flush();
+  assert.equal(d.querySelectorAll('.hero-row').length,2);
+  click('[data-action=down]');change('interval','8');click('[data-action=edit]');
+  change('title','新作品');
+  assert.equal(d.querySelector('[data-copy=title]').textContent,'新作品');
+  click('[data-locale=en]');change('title','New project');click('[data-locale="zh-CN"]');
+  assert.equal(d.querySelector('[name=title]').value,'新作品');
+  click('[data-action=remove]');click('[data-action=restore]');
+  click('.save-bar .primary');await flush();
+  assert.ok(d.querySelector('#review-dialog').open);
+  click('#review-cancel');await flush();
+  assert.equal(store.snapshot().revision,revision);
+  click('.save-bar .primary');await confirmChanges(d,flush);
+  const saved=store.snapshot().pickups;
+  assert.equal(saved.items[0].text.en.title,'New project');
+  assert.equal(saved.items[0].text['zh-CN'].title,'新作品');
+  assert.equal(saved.interval,8);
+  click('#add-pickup');click('.save-bar .primary');await flush();
+  assert.match(d.querySelector('#status').textContent,/封面图/);
+  assert.equal(d.querySelector('#review-dialog').open,false);
+});
 test('Path editor previews compact dates, supports undo and only commits confirmed directory rules',async t=>{
   const {store,d,change,flush}=await studioUI(t);
   const click=selector=>d.querySelector(selector).click();
@@ -365,7 +459,20 @@ test('Cover choices reference local symbols and palettes and only known keys can
   assert.throws(()=>store.savePost(post(store,'stories/bad-tone',{coverTone:'red'})),/配色/);
   assert.throws(()=>store.savePost(post(store,'stories/bad-image',{cover:'/missing.jpg'})),/图片不存在/);
   assert.equal(postCovers.resolvePostCover({cover:'/cover.png',coverIllustration:'privacy'}).image,'/cover.png');
+  assert.equal(postCovers.resolvePostCover({cover:'/images/moeqy-logo.svg'}).tone,'auto');
+  assert.equal(postCovers.resolvePostCover({cover:'/images/moeqy-logo.png',coverTone:'lemon'}).tone,'lemon');
   assert.deepEqual(postCovers.resolvePostCover({coverIllustration:'unknown',coverTone:'unknown'}),postCovers.resolvePostCover({}));
+});
+test('Automatic covers use six distinct colors per page, reserving any fixed colors without mutating posts',()=>{
+  const covers=Array.from({length:13},()=>postCovers.resolvePostCover({}));
+  const palette=['pink','aqua','lilac','peach','sky','lemon'];
+  const colors=list=>postCovers.colorizeCovers(list).map(cover=>cover.tone);
+  assert.deepEqual(colors(covers),[...palette,...palette,'pink']);
+  covers[4]=postCovers.resolvePostCover({cover:'/cover.png',coverTone:'pink'});
+  assert.deepEqual(colors(covers.slice(0,6)),['aqua','lilac','peach','sky','pink','lemon']);
+  assert.deepEqual(colors([covers[0],covers[4],covers[4]]),['aqua','pink','pink']);
+  assert.equal(covers[0].tone,'auto');
+  assert.equal(colors(covers.slice(0,1))[0],'pink');
 });
 test('Article cover previews and round-trips through Markdown in both modes',async t=>{
   const {store,window,d,change,flush}=await studioUI(t);
@@ -381,6 +488,7 @@ test('Article cover previews and round-trips through Markdown in both modes',asy
   get('.save-bar .primary').click();
   const art=()=>get('#cover-preview use:last-child').getAttribute('href');
   assert.equal(art(),'/asset/img/icon/news.svg#mail');
+  assert.ok(get('[name=coverTone][value=auto]').checked);
   get('[name=coverIllustration][value=launch]').click();
   get('[name=coverTone][value=lilac]').click();
   assert.equal(art(),'/asset/img/icon/news.svg#launch');
@@ -400,17 +508,29 @@ test('Article cover previews and round-trips through Markdown in both modes',asy
   get('#asset-use').click();
   assert.equal(get('[name=cover]').checkValidity(),true);
   assert.equal(get('#cover-preview img').getAttribute('src'),'/asset/cover.png');
+  assert.equal(get('#cover-preview').dataset.coverTone,'lilac');
+  get('[name=coverTone][value=peach]').click();
+  assert.equal(get('#cover-preview').dataset.coverTone,'peach');
+  assert.equal(get('#cover-preview img').getAttribute('src'),'/asset/cover.png');
   const second=await save();
   assert.equal(second.cover,'/cover.png');
   assert.equal(second.coverIllustration,undefined);
-  assert.equal(second.coverTone,undefined);
+  assert.equal(second.coverTone,'peach');
+  assert.ok(get('[name=coverTone][value=peach]').checked);
   assert.ok(get('[name=coverMode][value=image]').checked);
   get('[name=coverMode][value=illustration]').click();
   get('[name=coverIllustration][value=video]').click();
   const third=await save();
   assert.equal(third.cover,undefined);
   assert.equal(third.coverIllustration,'video');
+  assert.equal(third.coverTone,'peach');
   assert.equal(third.custom,'kept');
+  get('[name=coverTone][value=auto]').click();
+  assert.equal(get('#cover-preview').dataset.coverTone,'pink');
+  const automatic=await save();
+  assert.equal(automatic.coverTone,undefined);
+  assert.equal(automatic.coverIllustration,'video');
+  assert.ok(get('[name=coverTone][value=auto]').checked);
   assert.equal(store.snapshot().posts[0].body,'\nOriginal content.');
 });
 test('News pin can be set and removed in the studio without changing publication or translation settings',async t=>{

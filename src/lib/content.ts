@@ -54,9 +54,13 @@ export function alternateSlug(slug: string, lang: Lang) {
     return translation ? translation.slug : 'archives';
   }
   if (source && (source.translationKey !== undefined || lang === 'ja' || source.lang === 'ja')) return 'archives';
-  if (lang === 'zh-CN' && /^categories\/(news|products)$/.test(slug)) return slug.replace('/news', '/gonggao').replace('/products', '/chanpin');
-  if (lang === 'en' && /^categories\/(gonggao|chanpin)$/.test(slug)) return slug.replace('/gonggao', '/news').replace('/chanpin', '/products');
-  if (lang === 'ja' && /^(archives\/|pages$|tags\/|page\/)/.test(slug)) return 'archives';
-  if (lang === 'ja') return slug.replace(/^categories\/gonggao$/, 'categories/news').replace(/^categories\/chanpin$/, 'categories/products');
+  // The destination language may have fewer pages. Open its category at page one.
+  const category = slug.match(/^categories\/([^/]+)(?:\/page\/\d+)?$/)?.[1];
+  if (category) {
+    if (['gonggao', 'news'].includes(category)) return lang === 'zh-CN' ? 'categories/gonggao' : 'categories/news';
+    if (['chanpin', 'products', 'work'].includes(category)) return lang === 'zh-CN' ? 'categories/chanpin' : 'categories/products';
+    return postsFor(lang).some(post => post.categorySlug === category) ? 'categories/' + category : 'archives';
+  }
+  if (lang === 'ja') return /^(archives\/|pages$|tags\/|page\/)/.test(slug) ? 'archives' : slug;
   return lang === 'en' ? slug.replace(/^gonggao\/(20230808|20231110|20250708)/, 'news/$1').replace(/^chanpin\//, 'products/') : slug.replace(/^news\//, 'gonggao/').replace(/^products\//, 'chanpin/');
 }

@@ -109,7 +109,11 @@ document.querySelector<HTMLElement>('[data-video-open]')?.addEventListener('clic
   if (trigger.hidden || !trigger.dataset.player || !player || !container) return;
   const frame = document.createElement('iframe');
   frame.src = trigger.dataset.player;
-  frame.title = 'MyBlog 2023 — bilibili'; frame.allowFullscreen = true;
+  frame.title = trigger.getAttribute('aria-label') || 'bilibili'; frame.allowFullscreen = true;
+  player.querySelector<HTMLElement>('[data-video-title]')!.textContent = frame.title;
+  const watch = player.querySelector<HTMLAnchorElement>('[data-video-link]')!;
+  watch.hidden = !trigger.dataset.watchHref;
+  if (trigger.dataset.watchHref) watch.href = trigger.dataset.watchHref;
   frame.allow = 'autoplay; fullscreen; picture-in-picture';
   container.replaceChildren(frame); player.showModal();
 });
@@ -347,7 +351,7 @@ const updateHeader = () => {
       setGraphicProperty('--graphic-bottom', `${(1 - points[0][1]) * surface.height + 16}px`);
     }
   }
-  if (surface && surface.width > 0 && pickupControls && pickupSection) {
+  if (surface && surface.width > 0 && pickupControls && !pickupControls.hidden && pickupSection) {
     if (!isMobileVideo && pickupInfo) {
       const textLeft = pickupInfo.getBoundingClientRect().left + (parseFloat(getComputedStyle(pickupInfo).paddingLeft) || 0);
       const available = Math.max(0, textLeft - pickupControls.getBoundingClientRect().left - 20);
@@ -384,7 +388,8 @@ const updateHeader = () => {
       // The image sits at the bottom of its 48px button. Align to the visible
       // thumbnail, not the larger hit area or the whole control row.
       const image = firstVisual.getBoundingClientRect();
-      pickupGraphic.style.setProperty('--compact-graphic-left', `${image.left - surface.left}px`);
+      const scroll = firstVisual.closest<HTMLElement>('[data-scroll]')?.scrollLeft || 0;
+      pickupGraphic.style.setProperty('--compact-graphic-left', `${image.left + scroll - surface.left}px`);
       pickupGraphic.style.setProperty('--compact-graphic-bottom', `${surface.bottom - image.top + 8}px`);
     } else {
       pickupGraphic?.style.removeProperty('--compact-graphic-left');

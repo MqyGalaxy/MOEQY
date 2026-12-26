@@ -2,6 +2,8 @@ import { postLanguage, postDate, postTime, postStatus, comparePosts, relationGro
 import { mountRelationCanvas } from './relation-canvas.js';
 import { buttonDestination, formatButton, parseButton } from './article-button.mjs';
 import * as paths from './article-paths.mjs';
+import { mountPickupEditor } from './pickup-editor.js';
+import { validatePickups } from './pickup-data.mjs';
 import * as postCovers from './post-covers.mjs';
 const $ = (selector) => document.querySelector(selector);
 $('link[rel="icon"]').href = `data:image/svg+xml,${encodeURIComponent($('.studio-mark').outerHTML)}`;
@@ -9,6 +11,7 @@ const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const icons = {
+  screen: 'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8 21h8m-4-3v3M10 8l5 3-5 3Z',
   file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 12h8m-8 4h6',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   megaphone: 'M3 9h5l11-5v15L8 14H3zm5 0v5m-3 0 2 6h3l-2-6m14-4v3',
@@ -38,13 +41,14 @@ document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el
 const sections = {
   posts: { name: '文章', create: '新增文章', steps: ['选择语言', '选择文章', '基本信息', '封面与正文', '确认保存'] },
   works: { name: '作品', create: '新增作品', steps: ['选择作品', '基本信息', '多语言内容', '确认保存'] },
+  pickups: { name: '首页大屏', steps: ['轮播设置', '画面与文案', '确认保存'] },
   notice: { name: '全站通知', steps: ['显示设置', '通知文案', '确认保存'] },
   relations: { name: '文章关系', steps: ['选择文章组', '调整关系', '确认保存'] },
   paths: { name: '文章路径', steps: ['绑定分类', '日期与编号', '确认保存'] },
   languages: { name: '语言与翻译', create: '准备新语言', steps: ['选择语言', '编辑文案', '确认保存'] },
 };
 let state,
-  section = location.hash === '#notice' ? 'notice' : location.hash === '#paths' ? 'paths' : 'posts',
+  section = ['#notice', '#paths', '#pickups'].includes(location.hash) ? location.hash.slice(1) : 'posts',
   selected = null,
   draft = null,
   isNew = false,
@@ -164,7 +168,7 @@ function setSection() {
   $('#breadcrumb').textContent = sections[section].name;
   $('#create span').textContent = sections[section].create || '';
   $('#create').disabled = false;
-  if (section === 'paths') return select('paths');
+  if (section === 'paths' || section === 'pickups') return select(section);
   if (section === 'notice') return select('zh-CN');
   renderList();
   focusPage();
@@ -185,8 +189,16 @@ function showSteps(reviewing = false) {
     )
     .join('');
 }
-function thumbnail(post) {
-  const { image, illustration, tone, brand } = postCovers.resolvePostCover(post.meta);
+// Match the public archive order independently of the studio's search and sort controls.
+function archiveCovers(posts) {
+  const ordered = posts
+    .filter(p => p.meta.lang && !p.meta.draft)
+    .sort((a, b) => Number(!!b.meta.pinned) - Number(!!a.meta.pinned) || comparePosts(a, b));
+  const covers = postCovers.colorizeCovers(ordered.map(p => postCovers.resolvePostCover(p.meta)));
+  return new Map(ordered.map((post, index) => [post, covers[index]]));
+}
+function thumbnail(post, cover) {
+  const { image, illustration, tone, brand } = cover ?? postCovers.colorizeCovers([postCovers.resolvePostCover(post.meta)])[0];
   return `<span class="thumb post-cover ${image ? (brand ? 'is-brand' : '') : 'is-illustrated'}" data-cover-tone="${tone}">${image ? `<img src="/asset${escapeHtml(image)}" alt="">` : coverArt(illustration, true)}</span>`;
 }
 function renderList() {
@@ -205,7 +217,7 @@ function renderList() {
   const editName = isNew ? (draft?.translationSource ? '新建译文' : config.create) : `编辑${config.name}`;
   $('#page-title').textContent = posts || section === 'works' ? (editing ? editName : config.name + '管理') : config.name;
   showSteps();
-  if (section === 'notice' || section === 'paths') return;
+  if (section === 'notice' || section === 'paths' || section === 'pickups') return;
   if (landing) renderLanguageMenu();
   if (posts && postLocale)
     $('#article-language-name').textContent =
@@ -238,6 +250,7 @@ function renderList() {
   let rows;
   if (posts) {
     const list = state.posts.filter((p) => !postLocale || postLanguage(p) === postLocale).sort(comparePosts);
+    const covers = archiveCovers(list);
     if (oldestFirst) list.reverse();
     rows = list.map((p) => {
       const status = postStatus(p),
@@ -250,7 +263,7 @@ function renderList() {
         badge: pin ? '置顶 · 公开' : status,
         active: status === '公开',
         detail: postDate(p).split(/[ T]/)[0],
-        image: thumbnail(p),
+        image: thumbnail(p, covers.get(p)),
       };
     });
   } else if (section === 'works') {
@@ -313,7 +326,7 @@ function renderList() {
 }
 function select(id) {
   resetEditor();
-  stage = section === 'posts' ? 2 : section === 'notice' || section === 'paths' ? 0 : 1;
+  stage = section === 'posts' ? 2 : ['notice', 'paths', 'pickups'].includes(section) ? 0 : 1;
   if (section === 'relations') {
     const group = relationGroups(state.posts).find((g) => g.id === id || g.posts.some((p) => p.slug === id));
     selected = group?.posts.find((p) => p.slug === id)?.slug || group?.posts[0]?.slug;
@@ -353,6 +366,34 @@ function select(id) {
     return;
   }
   selected = id;
+  if (section === 'pickups') {
+    draft = copy(state.pickups);
+    renderList();
+    if (!draft?.items.length) return studioStatus('未读取到大屏配置，请重启工作台并重新载入。', true);
+    mountPickupEditor($('#editor'), {
+      state,
+      draft,
+      escapeHtml,
+      icon,
+      markDirty,
+      studioStatus,
+      openAssets,
+      validatePickups,
+      uploadVideo: (file, field) => uploadAsset(file, 'video', field),
+      onStage(next) {
+        stage = next;
+        studioStatus();
+        showSteps();
+        focusPage();
+      },
+      async onReview(pickups, lines) {
+        const result = await reviewWrite('pickups', { pickups }, '核对首页大屏', lines);
+        if (result) await refreshAfterSave(result, 'pickups');
+      },
+    });
+    focusPage();
+    return;
+  }
   if (section === 'paths') {
     draft = copy(state.pathSettings);
     renderList();
@@ -427,7 +468,7 @@ function coverEditor(meta) {
     <legend>文章封面</legend>
     <div class="cover-layout">
       <figure>
-        <div class="post-cover" id="cover-preview" aria-hidden="true"></div>
+        <div id="cover-preview" aria-hidden="true"><div class="post-cover"></div></div>
         <figcaption aria-live="polite"></figcaption>
       </figure>
       <div class="cover-settings">
@@ -444,51 +485,67 @@ function coverEditor(meta) {
               )
               .join('')}
           </div>
-          <div class="cover-tones" role="group" aria-label="背景配色">
-            背景配色
-            ${Object.entries(postCovers.tones)
-              .map(
-                ([id, name]) => `
-              <label title="${name}" data-cover-tone="${id}">${radio('coverTone', id, id === tone)}<span>${name}</span></label>`,
-              )
-              .join('')}
-          </div>
         </div>
         <div id="cover-image-options">
           ${assetField('cover', '站内图片路径', image)}
           <p class="field-note">可以从素材库选择或上传图片。建议使用 16∶9 横图，主体放在画面中央。</p>
         </div>
+        <div class="cover-tones" role="group" aria-label="封面与卡片配色">
+          <b>封面与卡片配色</b>
+          <label class="tone-auto">${radio('coverTone', 'auto', tone === 'auto')}<span>自动</span></label>
+          ${Object.entries(postCovers.tones)
+            .map(
+              ([id, name]) => `
+            <label title="${name}" data-cover-tone="${id}">${radio('coverTone', id, id === tone)}<span>${name}</span></label>`,
+            )
+            .join('')}
+        </div>
+        <p class="field-note">自动配色按列表顺序轮换，预览以新闻归档为准。选择色块可固定颜色。</p>
       </div>
     </div>
   </fieldset>`;
 }
 function coverFields() {
   const selected = (name) => $(`[name="${name}"]:checked`).value;
-  return selected('coverMode') === 'image'
+  const coverTone = selected('coverTone');
+  const fields = selected('coverMode') === 'image'
     ? { cover: $('[name=cover]').value.trim() }
-    : { coverIllustration: selected('coverIllustration'), coverTone: selected('coverTone') };
+    : { coverIllustration: selected('coverIllustration') };
+  if (coverTone !== 'auto') fields.coverTone = coverTone;
+  return fields;
+}
+function previewArchiveCover(fields) {
+  if (fields.coverTone) return postCovers.resolvePostCover(fields);
+  const { lang, date, slug, pinned } = $('#content-form').elements;
+  // Preview the edited post as published without counting other drafts or its old copy.
+  const candidate = {
+    slug: slug.value.trim(),
+    meta: { ...fields, lang: lang.value, date: date.value, pinned: pinned.checked },
+  };
+  const others = state.posts.filter(p => p.meta.lang === lang.value && (isNew || p.slug !== draft.slug));
+  return archiveCovers([...others, candidate]).get(candidate);
 }
 function previewCover() {
   const fields = coverFields(),
     custom = 'cover' in fields;
-  const { image, brand, illustration, tone } = postCovers.resolvePostCover(fields);
+  const { image, brand, illustration, tone } = previewArchiveCover(fields);
+  const color = (fields.coverTone ? '' : '自动 · ') + postCovers.tones[tone];
   const path = $('[name=cover]'),
-    preview = $('#cover-preview'),
+    preview = $('#cover-preview .post-cover'),
     caption = $('.cover-editor figcaption');
   $('#cover-art-options').hidden = custom;
   $('#cover-image-options').hidden = !custom;
   path.disabled = !custom;
   path.required = custom;
+  $('#cover-preview').dataset.coverTone = tone;
   preview.classList.toggle('is-illustrated', !custom);
   preview.classList.toggle('is-brand', brand);
   path.setCustomValidity('');
   if (!custom) {
-    preview.dataset.coverTone = tone;
     preview.innerHTML = coverArt(illustration, true);
-    caption.textContent = `${postCovers.illustrations[illustration]} · ${postCovers.tones[tone]}`;
+    caption.textContent = `${postCovers.illustrations[illustration]} · ${color}`;
     return;
   }
-  delete preview.dataset.coverTone;
   preview.replaceChildren();
   if (!image || !state.assets.includes(image)) {
     const message = image ? '素材库中没有这张图片，请检查路径' : '请选择或上传封面图片';
@@ -506,7 +563,7 @@ function previewCover() {
   });
   img.src = '/asset' + image;
   preview.append(img);
-  caption.textContent = image.split('/').pop();
+  caption.textContent = `${image.split('/').pop()} · ${color}`;
 }
 
 function renderPaths() {
@@ -748,7 +805,10 @@ function renderEditor() {
   if (section === 'posts') {
     $('[name=lang]').value = postLanguage(draft);
     setupPostPath();
-    $('.cover-editor').addEventListener('input', previewCover);
+    $('#content-form').addEventListener('input', (event) => {
+      if (event.target.closest('.cover-editor') || ['lang', 'date', 'pinned', 'category', 'slug', 'pathMode'].includes(event.target.name))
+        previewCover();
+    });
     previewCover();
     function visibility() {
       const pending = state.locales.find((l) => l.code === $('[name=lang]').value)?.status !== 'live';
@@ -844,10 +904,9 @@ function collect() {
     const previous = postCovers.resolvePostCover(m);
     if (
       isNew ||
-      fields.cover !== undefined ||
-      previous.image ||
-      previous.illustration !== fields.coverIllustration ||
-      previous.tone !== fields.coverTone
+      previous.image !== (fields.cover ?? '') ||
+      (!fields.cover && previous.illustration !== fields.coverIllustration) ||
+      previous.tone !== (fields.coverTone ?? 'auto')
     ) {
       delete m.cover;
       delete m.coverIllustration;
@@ -1013,7 +1072,7 @@ function summary() {
       ['发布日期', m.date],
       ['文章路径', paths.publicPath(postLanguage(draft), draft.slug)],
       ['分类与标签', [...(m.categories || []), ...(m.tag || m.tags || [])].join('、') || '无'],
-      ['封面', cover.image || postCovers.illustrations[cover.illustration] + ' · ' + postCovers.tones[cover.tone]],
+      ['封面', (cover.image || postCovers.illustrations[cover.illustration]) + ' · ' + (cover.tone === 'auto' ? '自动配色' : postCovers.tones[cover.tone])],
       ['正文', `${draft.body.trim().length} 字符${old ? (old.body === draft.body ? ' · 未修改' : ' · 已修改') : ''}`],
     ];
     if (draft.translationSource) lines.push(['绑定原文', draft.translationSource]);
@@ -1113,7 +1172,7 @@ async function reviewWrite(endpoint, data, title, lines, options = {}) {
       );
     }
     status.textContent = review.directory
-      ? `图片将保存至 ${review.directory}，取消后续编辑不会删除图片。`
+      ? `素材将保存至 ${review.directory}，取消后续编辑不会删除素材。`
       : '保存前自动备份旧文件，仅写入本地，不会发布网站。';
     confirm.disabled = false;
     const decision = await Promise.race([
@@ -1571,17 +1630,23 @@ $('#locale-form').addEventListener('submit', async (event) => {
 $('#locale-cancel').addEventListener('click', () => $('#locale-dialog').close());
 $('#asset-close').addEventListener('click', () => $('#asset-dialog').close());
 $('#asset-search').addEventListener('input', drawAssets);
-$('#asset-upload').addEventListener('change', async (event) => {
+$('#asset-upload').addEventListener('change', (event) => {
   const file = event.target.files[0];
   if (!file || busy) return;
   event.target.value = '';
+  uploadAsset(file, assetTarget, event.target);
+});
+async function uploadAsset(file, target, field) {
+  const video = target === 'video';
+  const message = (text) => {
+    if (video) studioStatus(text, true);
+    else $('#asset-status').textContent = text;
+  };
   if (file.size > 10_000_000) {
-    $('#asset-status').textContent = '图片不能超过 10 MB';
+    message('素材不能超过 10 MB');
     return;
   }
-  const parent = $('#asset-dialog'),
-    target = assetTarget;
-  const image = URL.createObjectURL(file);
+  const image = video ? undefined : URL.createObjectURL(file);
   try {
     const data = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1589,28 +1654,35 @@ $('#asset-upload').addEventListener('change', async (event) => {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(file);
     });
-    if (!parent.open || target !== assetTarget) return;
+    if (!field.isConnected || (!video && (!$('#asset-dialog').open || target !== assetTarget))) return;
     const result = await reviewWrite(
       'upload',
-      { name: file.name, data },
-      '上传并使用图片',
+      { name: file.name, data, kind: video ? 'video' : 'image' },
+      video ? '上传并使用视频' : '上传并使用图片',
       [
         ['文件名', file.name],
         ['大小', Math.ceil(file.size / 1024) + ' KB'],
-        ['用途', { body: '插入正文', cover: '封面', logo: '作品 Logo' }[target]],
+        ['用途', { body: '插入正文', cover: '封面', logo: '作品 Logo', poster: '大屏封面', video: '大屏背景视频' }[target]],
       ],
       { image, action: '确认上传并使用' },
     );
     if (!result) return;
-    state.assets.unshift(result.path);
-    chooseAsset(result.path);
-    studioStatus(`图片已保存到 public${result.path}，请继续保存当前内容以引用它。`);
+    if (video) {
+      state.videos.unshift(result.path);
+      const select = $('#pickup-form [name=video]');
+      select.add(new Option(result.path, result.path, true, true));
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      state.assets.unshift(result.path);
+      chooseAsset(result.path);
+    }
+    studioStatus(`素材已保存到 public${result.path}，请继续保存当前内容以引用它。`);
   } catch (error) {
-    $('#asset-status').textContent = error.message;
+    message(error.message);
   } finally {
-    URL.revokeObjectURL(image);
+    if (image) URL.revokeObjectURL(image);
   }
-});
+}
 function renderLanguageMenu() {
   const languages = [...state.locales];
   for (const code of new Set(state.posts.map(postLanguage)))

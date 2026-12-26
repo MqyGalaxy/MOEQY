@@ -6,12 +6,15 @@ import { marked } from 'marked';
 import { illustrations, tones } from '../src/data/post-covers.mjs';
 import { applyRelationOperations, assertUniqueLanguages, relationGroups, postLanguage } from '../tools/content-studio/article-relations.mjs';
 import { defaultSettings, normalizeSettings, nextPath, validDirectory } from '../tools/content-studio/article-paths.mjs';
+import { pickupText, eventFields, localizedHref, validatePickups } from '../src/lib/pickup-data.mjs';
 
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const localePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
 const noticeFile = 'src/data/home-notice.json';
 const pathsFile = 'src/data/article-paths.json';
+const pickupsFile = 'src/data/pickups.json';
+const rotationFile = 'src/data/pickup-settings.json';
 export function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 function required(value, name) { if (typeof value !== 'string' || !value.trim()) fail(`请填写${name}`); return value.trim(); }
 function plain(value) { return value && typeof value === 'object' && !Array.isArray(value); }
@@ -63,7 +66,7 @@ export function createStore(root, {reviewOnly=false}={}) {
     const normalized=normalizeSettings(settings,locales());
     return commit({[pathsFile]:JSON.stringify(normalized,null,2)+'\n'},expected);
   }
-  function sourceFiles() { return [...new Set([noticeFile, pathsFile, 'src/data/works.json', 'src/data/locales.json', 'src/data/legacy-post-body-hashes.json', ...locales().map(l=>l.dictionary), ...walk('src/content/posts'), ...walk('src/content/works')])].sort(); }
+  function sourceFiles() { return [...new Set([noticeFile, pathsFile, pickupsFile, rotationFile, 'src/data/works.json', 'src/data/locales.json', 'src/data/legacy-post-body-hashes.json', ...locales().map(l=>l.dictionary), ...walk('src/content/posts'), ...walk('src/content/works')])].sort(); }
   function revision() { const hash = createHash('sha256'); for (const name of sourceFiles()) hash.update(name).update('\0').update(read(name)).update('\0'); return hash.digest('hex'); }
   function snapshot() {
     const languages = locales();
@@ -72,9 +75,65 @@ export function createStore(root, {reviewOnly=false}={}) {
       return { slug: file.slice('src/content/posts/'.length,-3), meta, body };
     });
     const works = JSON.parse(read('src/data/works.json')).map(work => ({ ...work, bodies:Object.fromEntries(languages.map(l=>[l.code,read(`src/content/works/${work.id}/${l.code}.md`)])) }));
+    const files=walk('public');
+    const dictionaries=Object.fromEntries(languages.map(l=>[l.code,parse(read(l.dictionary)) || {}]));
     return { revision:revision(), locales:languages, posts, works, notice:noticeSettings(), pathSettings:pathSettings(languages), articleGroups:relationGroups(posts).map(group=>({id:group.id,key:group.key,slugs:group.posts.map(p=>p.slug)})),
-      dictionaries:Object.fromEntries(languages.map(l=>[l.code,flatten(parse(read(l.dictionary)) || {})])),
-      assets:walk('public').filter(f=>/\.(png|jpe?g|webp|gif|svg)$/i.test(f) && !isIconLibrary(f)).map(f=>f.slice(6)) };
+      dictionaries:Object.fromEntries(languages.map(l=>[l.code,flatten(dictionaries[l.code])])),
+      pickups:pickupSettings(languages.filter(l=>l.status==='live'),dictionaries),
+      videos:files.filter(f=>/\.(webm|mp4)$/i.test(f)).map(f=>f.slice(6)),
+      assets:files.filter(f=>/\.(png|jpe?g|webp|gif|svg)$/i.test(f) && !isIconLibrary(f)).map(f=>f.slice(6)) };
+  }
+  function rotation() { return JSON.parse(read(rotationFile) || '{"autoplay":true,"interval":10}'); }
+  function pickupRows() { return JSON.parse(read(pickupsFile) || '[]'); }
+  function pickupSettings(languages,dictionaries) {
+    return {...rotation(),items:pickupRows().map(row=>({
+      id:row.id,enabled:row.enabled!==false,poster:row.poster || '',video:row.video || '',player:row.player || '',date:row.date || '',
+      source:row.source, text:Object.fromEntries(languages.map(({code})=>[code,pickupText(row,code,dictionaries[code])]))
+    }))};
+  }
+  function savePickups({pickups,revision:expected}) {
+    const live=locales().filter(l=>l.status==='live');
+    validatePickups(pickups,live);
+    const existing=pickupRows(), changes={};
+    const rows=pickups.items.map(item=>{
+      asset(item.poster,!item.enabled);
+      if(item.poster && isIconLibrary('public'+item.poster)) fail('请选择独立的封面图片。');
+      if(item.video && (!/^\/(?!\/)[^?#]+?\.(webm|mp4)$/i.test(item.video) || !fs.statSync(safe('public'+item.video),{throwIfNoEntry:false})?.isFile()))
+        fail('请选择项目内的 WebM 或 MP4 背景视频。');
+      const old=existing.find(row=>row.id===item.id);
+      const row={...old,id:item.id,poster:item.poster};
+      if(!item.enabled) row.enabled=false; else delete row.enabled;
+      for(const key of ['video','player','date']) {
+        if(item[key]) row[key]=item[key]; else delete row[key];
+      }
+      row.text={...old?.text};
+      for(const locale of live) {
+        const copy=item.text[locale.code], stored={...row.text[locale.code]};
+        const original=row.source==='original-event';
+        if(original) {
+          const doc=parseDocument(read(locale.dictionary));
+          if(doc.errors.length)fail(locale.label+'字典 YAML 格式错误');
+          let changed=false;
+          for(const [key,path] of Object.entries(eventFields)){
+            if(doc.getIn(path)===copy[key])continue;
+            doc.setIn(path,copy[key]);
+            changed=true;
+          }
+          if(changed)changes[locale.dictionary]=doc.toString();
+        }
+        for(const key of ['title','category','status','description','cta','mediaLabel','href','titleHref']){
+          if(original && Object.hasOwn(eventFields,key))continue;
+          const fallback=key==='href' ? localizedHref(row.href,locale.code) : '';
+          if(copy[key]===fallback) delete stored[key]; else stored[key]=copy[key];
+        }
+        row.text[locale.code]=stored;
+      }
+      return row;
+    });
+    if(JSON.stringify(existing)!==JSON.stringify(rows)) changes[pickupsFile]=JSON.stringify(rows,null,2)+'\n';
+    const {autoplay,interval}=pickups, current=rotation();
+    if(current.autoplay!==autoplay || current.interval!==interval) changes[rotationFile]=JSON.stringify({autoplay,interval},null,2)+'\n';
+    return commit(changes,expected);
   }
   function relationChanges(before,after){
     const changes={};
@@ -177,7 +236,7 @@ export function createStore(root, {reviewOnly=false}={}) {
       if (isIconLibrary('public'+meta.cover)) fail('图标合集无法直接用作封面，请选择主题插画或单张图片');
     }
     if (Object.hasOwn(meta,'coverIllustration') && (typeof meta.coverIllustration !== 'string' || !Object.hasOwn(illustrations,meta.coverIllustration))) fail('请选择有效的封面插画');
-    if (Object.hasOwn(meta,'coverTone') && (typeof meta.coverTone !== 'string' || !Object.hasOwn(tones,meta.coverTone))) fail('请选择有效的封面配色');
+    if (Object.hasOwn(meta,'coverTone') && meta.coverTone !== 'auto' && (typeof meta.coverTone !== 'string' || !Object.hasOwn(tones,meta.coverTone))) fail('请选择有效的封面配色');
     if (Object.hasOwn(meta,'pinned') && typeof meta.pinned !== 'boolean') fail('文章置顶必须为布尔值');
     if (meta.translationKey && !idPattern.test(meta.translationKey)) fail('翻译组 ID 仅使用小写字母、数字和连字符');
     const {posts:before,pathSettings:settings,revision:current}=snapshot(),changes={};
@@ -282,19 +341,28 @@ export function createStore(root, {reviewOnly=false}={}) {
     list.push({code,label,status:'draft',dictionary});
     return commit({'src/data/locales.json':JSON.stringify(list,null,2)+'\n',[dictionary]:stringify({})},input.revision);
   }
-  function upload({name,data}) {
-    if (typeof data!=='string' || data.length>15_000_000) fail('图片不能超过 10 MB');
+  function upload({name,data,kind}) {
+    if (typeof data!=='string' || data.length>15_000_000) fail('素材不能超过 10 MB');
     const bytes=Buffer.from(data,'base64');
     const ext=path.extname(name||'').toLowerCase();
+    if(kind==='video'){
+      const webm=ext==='.webm' && bytes.subarray(0,4).toString('hex')==='1a45dfa3' && bytes.subarray(4,128).includes('webm');
+      const mp4=ext==='.mp4' && bytes.subarray(4,8).toString()==='ftyp' && bytes.length>=16;
+      if((!webm && !mp4) || bytes.length>10_000_000)fail('请选择有效的 WebM 或 MP4 视频（最多 10 MB）');
+      return writeUpload('public/videos/uploads/',bytes,ext);
+    }
     const valid=(['.jpg','.jpeg'].includes(ext)&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||
       (ext==='.png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||
       (ext==='.gif'&&/^GIF8[79]a$/.test(bytes.subarray(0,6).toString()))||
       (ext==='.webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP');
     if(!valid || bytes.length>10_000_000) fail('请选择有效的 PNG、JPEG、GIF 或 WebP 图片（最多 10 MB）');
-    if (reviewOnly) return { directory:'public/images/uploads/' };
-    const file=`public/images/uploads/${randomUUID()}${ext}`;
+    return writeUpload('public/images/uploads/',bytes,ext);
+  }
+  function writeUpload(directory,bytes,ext){
+    if (reviewOnly) return { directory };
+    const file=directory+randomUUID()+ext;
     fs.mkdirSync(path.dirname(safe(file)),{recursive:true});fs.writeFileSync(safe(file),bytes,{flag:'wx'});
     return {path:file.slice(6)};
   }
-  return {snapshot,savePost,saveWork,saveNotice,saveDictionary,addLocale,upload,saveRelations,savePaths,migrateLegacyRelations,safe};
+  return {snapshot,savePost,saveWork,saveNotice,saveDictionary,addLocale,upload,saveRelations,savePaths,savePickups,migrateLegacyRelations,safe};
 }

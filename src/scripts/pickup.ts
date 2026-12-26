@@ -19,7 +19,9 @@ if (root && json) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const en = root.dataset.lang === 'en';
   const ja = root.dataset.lang === 'ja';
-  let active = 0, paused = motion.matches, inView = false;
+  const interval = Number(root.dataset.interval) || 10;
+  controls.style.setProperty('--pickup-duration', interval + 's');
+  let active = 0, paused = motion.matches || root.dataset.autoplay === 'false', inView = false;
   let hovered = info.matches(':hover') && window.matchMedia('(hover: hover)').matches;
   let focused = root.contains(document.activeElement);
   let timer: number | undefined;
@@ -35,7 +37,7 @@ if (root && json) {
     // Restart both the CSS meter and the timer from zero after every interaction.
     controls.getBoundingClientRect();
     controls.dataset.running = 'true';
-    timer = window.setTimeout(() => select(active + 1, false), 10_000);
+    timer = window.setTimeout(() => select(active + 1, false), interval * 1000);
   };
   const renderPlayback = () => {
     controls.dataset.paused = String(paused);
@@ -43,7 +45,7 @@ if (root && json) {
   };
   const setLink = (anchor: HTMLAnchorElement, href: string) => {
     anchor.href = href;
-    if (href.startsWith('https:')) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
+    if (/^https?:/i.test(href)) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
     else { anchor.removeAttribute('target'); anchor.removeAttribute('rel'); }
   };
   const setButtonCopy = (anchor: HTMLAnchorElement, text: string) => {
@@ -110,6 +112,8 @@ if (root && json) {
       playButton.setAttribute('aria-label', item.mediaLabel);
       if (item.video && item.player) playButton.dataset.player = item.player;
       else delete playButton.dataset.player;
+      if (item.watchHref) playButton.dataset.watchHref = item.watchHref;
+      else delete playButton.dataset.watchHref;
       const title = copy.querySelector('h1')!;
       title.title = item.title;
       title.querySelector('a')!.textContent = item.title;
@@ -126,6 +130,11 @@ if (root && json) {
       }
       root.querySelectorAll<HTMLAnchorElement>('[data-introduction-open]').forEach(anchor => { anchor.href = item.href; });
       buttons.forEach((button,i) => { button.setAttribute('aria-pressed', String(i === active)); button.tabIndex = i === active ? 0 : -1; });
+      const strip = buttons[active].parentElement!;
+      if (strip.dataset.scroll) {
+        const thumb = buttons[active].getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+        strip.scrollLeft += thumb.left - bounds.left - (bounds.width - thumb.width) / 2;
+      }
       root.dispatchEvent(new CustomEvent('pickupchange'));
       if (!motion.matches && typeof copy.animate === 'function') {
         animations = [copy].map(element => {

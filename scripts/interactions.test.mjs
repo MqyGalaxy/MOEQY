@@ -117,6 +117,10 @@ test('Interest collage server HTML exposes all four complete topics without Java
 });
 test('Video iframe loads only on demand and is removed when the dialog closes',()=>{
   const w=setup();const d=w.document; const dialog=d.getElementById('video-dialog');
+  const trigger=d.querySelector('[data-video-open]');
+  trigger.hidden=false;
+  trigger.dataset.player='https://player.bilibili.com/player.html?bvid=BV1g4421F7VL';
+  trigger.dataset.watchHref='https://www.bilibili.com/video/BV1g4421F7VL/';
   assert.equal(d.querySelectorAll('.video-embed iframe').length,0);
   d.querySelector('[data-video-surface]').click();
   assert.equal(dialog.open,false,'The background must not open the video');

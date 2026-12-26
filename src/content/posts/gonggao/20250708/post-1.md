@@ -1,6 +1,5 @@
 ---
 coverIllustration: privacy
-coverTone: pink
 title: MOEQY隐私协议更新说明
 date: 2025/07/08 21:30:00
 lang: zh-CN

@@ -6,11 +6,30 @@ import { Window } from 'happy-dom';
 
 const compile = file => ts.transpileModule(fs.readFileSync(file,'utf8').replace(/^import type .*;\r?\n/m,''),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 const siteCode=compile('src/scripts/site.ts'), pickupCode=compile('src/scripts/pickup.ts');
-function setup({lang='',reduced=false}={}) {
+function setup({lang='',reduced=false,configured=false,interval=10,autoplay=true,count=3}={}) {
   const w=new Window({url:'https://www.moeqy.com/',settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});
   w.document.write(fs.readFileSync(`dist/${lang}index.html`,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>tag.includes('application/json')?tag:''));
   const root=w.document.querySelector('#pickup');
-  const items=JSON.parse(root.querySelector('[data-pickup-data]').textContent);
+  const data=root.querySelector('[data-pickup-data]');
+  let items=JSON.parse(data.textContent);
+  // Timing and wipe tests need a predictable video followed by stills even on a customized homepage.
+  if(!configured){
+    const base=items[0];
+    items=Array.from({length:count},(_,i)=>({...base,id:'test-'+i,title:'Slide '+i,poster:'/slide-'+i+'.png',
+      video:i?undefined:'/background.webm',player:undefined,watchHref:undefined}));
+    data.textContent=JSON.stringify(items);
+    root.dataset.pickupId=items[0].id;
+    root.dataset.interval=String(interval);
+    root.dataset.autoplay=String(autoplay);
+    root.querySelector('.pickup-poster').src=items[0].poster;
+    root.querySelector('video').hidden=false;
+    const sample=root.querySelector('[data-pickup-select]');
+    sample.parentElement.replaceChildren(...items.map((_,i)=>{
+      const button=sample.cloneNode(true);
+      button.dataset.pickupSelect=String(i);button.setAttribute('aria-pressed',String(!i));
+      return button;
+    }));
+  }
   const buttons=[...root.querySelectorAll('[data-pickup-select]')];
   const controls=root.querySelector('[data-pickup-controls]');
   const animations=[];
@@ -39,10 +58,11 @@ function setup({lang='',reduced=false}={}) {
     close:()=>w.happyDOM.abort()};
 }
 
-test('PICK UP switches all three localized visuals, links and full introductions together, then restores video',()=>{
+test('PICK UP switches configured visuals, links and full introductions together in every language',()=>{
   for(const lang of ['', 'en/', 'ja/']) {
-    const s=setup({lang}); const {root,items,w}=s;
-    for(const i of [1,2,0]) {
+    const s=setup({lang,configured:true}); const {root,items,w}=s;
+    assert.equal(s.buttons.length,items.length);
+    for(const i of [...items.keys(),0]) {
       s.buttons[i].click(); const item=items[i];
       assert.equal(root.querySelector('h1').textContent,item.title);
       assert.equal(root.querySelector('.pickup-description').textContent,item.description);
@@ -55,22 +75,35 @@ test('PICK UP switches all three localized visuals, links and full introductions
       assert.equal(play.hidden, !item.video || !item.player);
       root.querySelector('[data-video-surface]').click();
       assert.equal(w.document.querySelector('#video-dialog').open,false);
-      if (!item.video) {
+      if (!item.player) {
         play.click();
         assert.equal(w.document.querySelectorAll('iframe').length,0,'An image-only item cannot open a player');
         assert.equal(w.location.href,'https://www.moeqy.com/','The background cannot navigate to the work');
+      } else {
+        play.click();
+        assert.equal(w.document.querySelector('iframe').src,item.player);
+        assert.equal(w.document.querySelector('[data-video-link]').href,item.watchHref);
+        w.document.querySelector('#video-dialog [data-close-dialog]').click();
+        assert.equal(w.document.querySelectorAll('iframe').length,0);
       }
       assert.equal(w.document.querySelector('#pickup-introduction>p').textContent,item.description);
       assert.equal(w.document.querySelector('#pickup-introduction .pill-button').getAttribute('href'),item.href);
       assert.equal(s.buttons.filter(button=>button.getAttribute('aria-pressed')==='true').length,1);
       assert.equal(w.document.querySelectorAll('h1').length,1);
     }
-    root.querySelector('[data-video-open]').click();
-    assert.equal(w.document.querySelector('iframe').src,items[0].player);
-    w.document.querySelector('#video-dialog [data-close-dialog]').click();
-    assert.equal(w.document.querySelectorAll('iframe').length,0);
     s.close();
   }
+});
+test('PICK UP honors a custom interval and manual start, and hides controls for a single slide',()=>{
+  const s=setup({interval:4,autoplay:false,count:4});
+  s.visible(true);s.advance(20000);assert.equal(s.active(),0);
+  assert.equal(s.controls.style.getPropertyValue('--pickup-duration'),'4s');
+  s.root.querySelector('[data-pickup-pause]').click();
+  s.advance(3999);assert.equal(s.active(),0);s.advance(1);assert.equal(s.active(),1);
+  s.advance(8000);assert.equal(s.active(),3);s.close();
+  const one=setup({count:1});
+  assert.equal(one.controls.hidden,true);
+  one.advance(40000);assert.equal(one.active(),0);one.close();
 });
 test('PICK UP rotates every ten seconds, loops, and pauses independently for visibility, hover, focus and explicit pause',()=>{
   const s=setup(); s.visible(true);

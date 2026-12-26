@@ -1,6 +1,5 @@
 ---
 coverIllustration: mail
-coverTone: aqua
 title: MoeQY 联系方式修改声明
 date: 2022/03/25 09:00:00
 lang: zh-CN
