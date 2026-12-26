@@ -43,11 +43,28 @@ function checkStyle(css, base) {
     if (url.pathname.startsWith('/img/icon/')) checkVersion(url.pathname + url.search);
   }
 }
+const noticeSettings=JSON.parse(fs.readFileSync('src/data/home-notice.json','utf8'));
+const noticeTranslations=new Map();
+const noticeIds=new Set();
 for(const file of pages){
   const $=load(fs.readFileSync(file,'utf8'));
   assert.equal($('main').length,1,`Main landmark: ${file}`);
   assert.equal($('h1').length,1,`Page title: ${file}`);
   assert.ok($('html').attr('lang'),`Document language: ${file}`);
+  const notice=$('body > .privacy-notice');
+  assert.equal(notice.length,Number(noticeSettings.enabled),`Site notice: ${file}`);
+  if(noticeSettings.enabled){
+    const lang=$('html').attr('lang');
+    if(!noticeTranslations.has(lang))noticeTranslations.set(lang,parse(fs.readFileSync(`src/data/${lang}.yml`,'utf8')).index.window);
+    const copy=noticeTranslations.get(lang);
+    assert.equal(notice.find('.notice-message > span').text(),copy.text,file);
+    assert.equal(notice.find('.notice-message a').attr('href') || '',copy.href,file);
+    assert.equal(notice.attr('data-notice-style'),noticeSettings.style,file);
+    assert.match(notice.attr('data-notice-id'),/^[a-f0-9]{16}$/,file);
+    noticeIds.add(notice.attr('data-notice-id'));
+    assert.equal(notice.find('button[data-dismiss-notice]').length,1,file);
+    assert.equal(notice.find('script[data-notice-init]').length,1,file);
+  }
   const languageChoices=$('#language-dialog .language-choices a');
   assert.equal(languageChoices.length,3,`All languages in dialog: ${file}`);
   assert.equal(languageChoices.filter('[aria-current]').attr('hreflang'),$('html').attr('lang'),`Current language: ${file}`);
@@ -101,6 +118,7 @@ for(const file of pages){
   });
   $('[role=tab]').each((_,el)=>assert.ok($(`[id="${$(el).attr('aria-controls')}"]`).length,`Tab panel missing: ${file}`));
 }
+assert.equal(noticeIds.size,Number(noticeSettings.enabled),'One notice identity across every page and language');
 assert.deepEqual([...new Set(errors)],[], 'Broken internal links or resources');
 const docs=JSON.parse(fs.readFileSync('src/data/documents.json','utf8'));
 for(const [key,html] of Object.entries(docs)){
@@ -142,7 +160,7 @@ for(const file of sourcePosts){
   const body=raw.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]*)$/)[1];
   const original=legacyHashes[slug]===createHash('sha256').update(raw).digest('hex') || legacyBodyHashes[slug]===createHash('sha256').update(body.replaceAll('\r\n','\n')).digest('hex');
   const expected=original?legacyHtml[slug]:renderArticleMarkdown(body.replace('<!--more-->','<span id="more"></span>'));
-  for(const prefix of ['','en/']){
+  for(const prefix of (meta.lang || meta.language)==='ja' ? ['ja/'] : ['','en/']){
     const p=load(fs.readFileSync(resolveUrl('/'+prefix+slug+'/'),'utf8'));
     assert.ok(p('h1').text().includes(meta.title),`Article title missing ${slug}`);
     assert.ok(p('article.prose').text().trim().length>0,`Article content missing ${slug}`);
@@ -269,4 +287,4 @@ for(const prefix of ['', 'en/']){
   }
 }
 assert.ok(fs.existsSync(path.join(root,'sitemap.xml')));
-console.log(`PASS: ${pages.length} pages; all ${legacy.length} legacy routes; ${sourcePosts.length} articles in both route namespaces; 6 complete documents; 14 FAQ answers; ${linkCount} internal links/assets; original archive pagination.`);
+console.log(`PASS: ${pages.length} pages with site notice checks; all ${legacy.length} legacy routes; ${sourcePosts.length} articles in their published languages; 6 complete documents; 14 FAQ answers; ${linkCount} internal links/assets; original archive pagination.`);

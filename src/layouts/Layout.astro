@@ -1,7 +1,7 @@
 ---
 import Icon from '../components/Icon.astro';
 import LanguageDialog from '../components/LanguageDialog.astro';
-import HomeNotice from '../components/HomeNotice.astro';
+import SiteNotice from '../components/SiteNotice.astro';
 import { contactCopy, contactHref, mailto } from '../lib/contact';
 import { protectContactText } from '../lib/contact-html';
 import '../styles/global.css';
@@ -76,7 +76,7 @@ const social = [ ['github', 'GitHub', 'https://github.com/MqyGalaxy'], ['mail', 
       </div>
     </dialog>
     <LanguageDialog lang={lang} languages={languageLinks} />
-    {home && <HomeNotice lang={lang} />}
+    <SiteNotice lang={lang} />
     <main id="main"><slot /></main>
     <footer class="site-footer">
       <div class="footer-top">

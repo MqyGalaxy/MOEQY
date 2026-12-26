@@ -21,8 +21,11 @@ for (const post of posts.filter(p=>p.lang==='ja')) {
   paths.add('ja/'+post.slug);
   paths.add('ja/categories/'+post.categorySlug);
   for (const tag of post.tags) paths.add('ja/tags/'+tag);
-  paths.add('ja/archives/'+post.date.slice(0,4));
-  paths.add('ja/archives/'+post.date.slice(0,7).replace('-','/'));
+  // The language picker links to the same period, even beyond the legacy years.
+  for (const prefix of ['', 'en/', 'ja/']) {
+    paths.add(prefix+'archives/'+post.date.slice(0,4));
+    paths.add(prefix+'archives/'+post.date.slice(0,7).replace('-','/'));
+  }
 }
 // Content added in the local studio can grow existing archives beyond their old page count.
 for (const routePath of [...paths]) {

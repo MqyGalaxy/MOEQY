@@ -1,4 +1,4 @@
-/* The same notice styles are used by the homepage and the studio preview. */
+/* The same notice styles are used site-wide and in the studio preview. */
 .privacy-notice {
   --notice-pink: #e65097;
   --notice-ink: #70516f;
@@ -97,7 +97,7 @@
 [data-notice-style="pill"] .notice-stamp b { display: none; }
 [data-notice-style="pill"] .notice-message a { color: #217681; }
 
-/* Taped memo scrolls away with the video. */
+/* Taped memo scrolls away with the page. */
 .privacy-notice[data-notice-style="note"] {
   position: absolute;
   inset: calc(var(--header-expanded, 100px) + 16px) auto auto var(--gutter, 20px);
@@ -115,16 +115,23 @@
 [data-notice-style="note"] .notice-message { display: block; font-size: 13px; line-height: 24px; }
 [data-notice-style="note"] .notice-message a { display: inline-block; max-width: 100%; margin-left: 6px; }
 [data-notice-style="note"] [data-dismiss-notice] { position: absolute; top: 4px; right: 5px; }
+@media (height > 640px) {
+  /* Interior pages need room for the memo above their heading and breadcrumbs. */
+  body:not(.is-home) > .privacy-notice[data-notice-style="note"] {
+    position: relative; left: auto; margin: 0 var(--page-inset) 40px;
+    max-width: calc(100% - 2 * var(--page-inset));
+  }
+}
 
 /* Reserve the first paint before measuring wrapped lines or safe-area insets. */
-html:has(.is-home > [data-notice-style="bar"]:not(.dismissed)) { --notice-space: 61px; }
-html:has(.is-home > [data-notice-style="pill"]:not(.dismissed)) { --notice-space: 72px; }
-html:has(.is-home > .privacy-notice) { scroll-padding-bottom: var(--notice-space, 0px); }
-.is-home .site-footer { margin-bottom: var(--notice-space, 0px); }
-.is-home:has(> [data-notice-style="bar"]) .side-nav { height: calc(100dvh - var(--notice-space, 0px)); }
+html:has(body > [data-notice-style="bar"]:not(.dismissed)) { --notice-space: 61px; }
+html:has(body > [data-notice-style="pill"]:not(.dismissed)) { --notice-space: 72px; }
+html:has(body > .privacy-notice) { scroll-padding-bottom: var(--notice-space, 0px); }
+body > .site-footer { margin-bottom: var(--notice-space, 0px); }
+body:has(> [data-notice-style="bar"]) .side-nav { height: calc(100dvh - var(--notice-space, 0px)); }
 @media (min-width: 901px) and (max-height: 680px) {
-  .is-home:has(> [data-notice-style="bar"]:not(.dismissed)) .side-nav { padding-block: 16px; gap: 12px; overflow-y: auto; justify-content: safe center; }
-  .is-home:has(> [data-notice-style="bar"]:not(.dismissed)) .side-sign { display: none; }
+  body:has(> [data-notice-style="bar"]:not(.dismissed)) .side-nav { padding-block: 16px; gap: 12px; overflow-y: auto; justify-content: safe center; }
+  body:has(> [data-notice-style="bar"]:not(.dismissed)) .side-sign { display: none; }
 }
 @media (max-width: 760px), (max-height: 530px) {
   .privacy-notice { padding: 8px 8px calc(4px + env(safe-area-inset-bottom)) 16px; gap: 10px; }
@@ -138,23 +145,23 @@ html:has(.is-home > .privacy-notice) { scroll-padding-bottom: var(--notice-space
 }
 @media (max-width: 760px) {
   /* The local Astro toolbar peeks out from the bottom edge on touch screens. */
-  .is-home:has(astro-dev-toolbar) [data-notice-style="bar"] { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  body:has(astro-dev-toolbar) > [data-notice-style="bar"] { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 640px) {
   /* Keep the video controls accessible when a memo cannot fit under the header. */
-  .is-home > .privacy-notice[data-notice-style="note"] {
+  body > .privacy-notice[data-notice-style="note"] {
     position: fixed; inset: auto auto calc(9px + env(safe-area-inset-bottom)) 12px;
     width: fit-content; max-width: calc(100% - var(--rail) - 28px);
     flex-direction: row; align-items: center; padding: 3px 5px 3px 16px; gap: 10px;
   }
-  .is-home [data-notice-style="note"] .notice-stamp b { display: none; }
-  .is-home [data-notice-style="note"] .notice-message { font-size: 12px; line-height: 1.6; }
-  .is-home [data-notice-style="note"] [data-dismiss-notice] { position: static; }
+  body > [data-notice-style="note"] .notice-stamp b { display: none; }
+  body > [data-notice-style="note"] .notice-message { font-size: 12px; line-height: 1.6; }
+  body > [data-notice-style="note"] [data-dismiss-notice] { position: static; }
 }
 @media (scripting: none) {
-  .is-home > .privacy-notice:not([data-notice-style="note"]) { position: absolute; }
-  .is-home > .privacy-notice .notice-message { max-height: 65px; }
-  html:has(.is-home > .privacy-notice:not([data-notice-style="note"])) { --notice-space: calc(98px + env(safe-area-inset-bottom)); }
+  body > .privacy-notice:not([data-notice-style="note"]) { position: absolute; }
+  body > .privacy-notice .notice-message { max-height: 65px; }
+  html:has(body > .privacy-notice:not([data-notice-style="note"])) { --notice-space: calc(98px + env(safe-area-inset-bottom)); }
   .privacy-notice [data-dismiss-notice] { display: none; }
 }
 @media print { .privacy-notice { display: none; } }

@@ -1,6 +1,7 @@
 import { postLanguage, postDate, postTime, postStatus, comparePosts, relationGroups } from './article-relations.mjs';
 import { mountRelationCanvas } from './relation-canvas.js';
 import { buttonDestination, formatButton, parseButton } from './article-button.mjs';
+import * as paths from './article-paths.mjs';
 import * as postCovers from './post-covers.mjs';
 const $ = (selector) => document.querySelector(selector);
 $('link[rel="icon"]').href = `data:image/svg+xml,${encodeURIComponent($('.studio-mark').outerHTML)}`;
@@ -11,6 +12,7 @@ const icons = {
   file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 12h8m-8 4h6',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   megaphone: 'M3 9h5l11-5v15L8 14H3zm5 0v5m-3 0 2 6h3l-2-6m14-4v3',
+  folder: 'M3 7V5q0-2 2-2h5l3 4h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V7Zm0 2h18',
   network: 'M9 2h6v6H9zM2 16h6v6H2zm14 0h6v6h-6zM12 8v4m-7 4v-4h14v4',
   languages: 'M2 5h12m-6-3v3m3 0Q10 13 2 17m2-9q2 4 7 7m0 6 5-13 5 13m-8-4h6',
   panel: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Zm4 0v18',
@@ -36,12 +38,13 @@ document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el
 const sections = {
   posts: { name: '文章', create: '新增文章', steps: ['选择语言', '选择文章', '基本信息', '封面与正文', '确认保存'] },
   works: { name: '作品', create: '新增作品', steps: ['选择作品', '基本信息', '多语言内容', '确认保存'] },
-  notice: { name: '首页通知', steps: ['显示设置', '通知文案', '确认保存'] },
+  notice: { name: '全站通知', steps: ['显示设置', '通知文案', '确认保存'] },
   relations: { name: '文章关系', steps: ['选择文章组', '调整关系', '确认保存'] },
+  paths: { name: '文章路径', steps: ['绑定分类', '日期与编号', '确认保存'] },
   languages: { name: '语言与翻译', create: '准备新语言', steps: ['选择语言', '编辑文案', '确认保存'] },
 };
 let state,
-  section = location.hash === '#notice' ? 'notice' : 'posts',
+  section = location.hash === '#notice' ? 'notice' : location.hash === '#paths' ? 'paths' : 'posts',
   selected = null,
   draft = null,
   isNew = false,
@@ -117,7 +120,7 @@ async function load() {
   connection.removeAttribute('data-state');
   try {
     const next = await api('state');
-    if (!next.canReview) throw new Error('当前服务版本过旧，请在项目目录重启 npm run editor 后刷新。');
+    if (!next.canReview || !next.pathSettings) throw new Error('当前服务版本过旧，请在项目目录重启 npm run editor 后刷新。');
     state = next;
     $('#post-count').textContent = state.posts.length;
     $('#work-count').textContent = state.works.length;
@@ -161,6 +164,7 @@ function setSection() {
   $('#breadcrumb').textContent = sections[section].name;
   $('#create span').textContent = sections[section].create || '';
   $('#create').disabled = false;
+  if (section === 'paths') return select('paths');
   if (section === 'notice') return select('zh-CN');
   renderList();
   focusPage();
@@ -201,7 +205,7 @@ function renderList() {
   const editName = isNew ? (draft?.translationSource ? '新建译文' : config.create) : `编辑${config.name}`;
   $('#page-title').textContent = posts || section === 'works' ? (editing ? editName : config.name + '管理') : config.name;
   showSteps();
-  if (section === 'notice') return;
+  if (section === 'notice' || section === 'paths') return;
   if (landing) renderLanguageMenu();
   if (posts && postLocale)
     $('#article-language-name').textContent =
@@ -309,7 +313,7 @@ function renderList() {
 }
 function select(id) {
   resetEditor();
-  stage = section === 'posts' ? 2 : section === 'notice' ? 0 : 1;
+  stage = section === 'posts' ? 2 : section === 'notice' || section === 'paths' ? 0 : 1;
   if (section === 'relations') {
     const group = relationGroups(state.posts).find((g) => g.id === id || g.posts.some((p) => p.slug === id));
     selected = group?.posts.find((p) => p.slug === id)?.slug || group?.posts[0]?.slug;
@@ -349,6 +353,13 @@ function select(id) {
     return;
   }
   selected = id;
+  if (section === 'paths') {
+    draft = copy(state.pathSettings);
+    renderList();
+    renderPaths();
+    focusPage();
+    return;
+  }
   if (section === 'notice') {
     draft = { ...state.notice, content: {} };
     for (const { code } of state.locales.filter((l) => l.status === 'live')) {
@@ -401,7 +412,7 @@ function bodyEditor() {
     <button type="button" class="preview-button" id="preview">预览正文</button>
   </div>
   <textarea name="body" id="markdown" class="markdown" spellcheck="false" ${section === 'posts' ? 'required' : ''}></textarea>
-  <iframe id="preview-frame" class="preview" title="正文预览" sandbox hidden></iframe></div>`;
+  <div id="preview-output"></div></div>`;
 }
 function coverArt(id, confetti = false) {
   return `<svg class="news-illustration" viewBox="0 0 320 180" aria-hidden="true" focusable="false">
@@ -498,6 +509,192 @@ function previewCover() {
   caption.textContent = image.split('/').pop();
 }
 
+function renderPaths() {
+  $('#editor').innerHTML = `<form id="content-form" novalidate>
+    <div data-stage="0">
+      <div class="editor-header"><div><h2>分类目录</h2><small>按语言和文章的第一个分类匹配。修改规则只影响新文章和新译文。</small></div>
+      <button type="button" id="add-rule">${icon('plus')}添加规则</button></div>
+      <div class="path-row path-head" aria-hidden="true"><span>语言</span><span>分类</span><span>源目录</span><span>网站目录</span><span>操作</span></div>
+      <div id="path-rules"></div>
+      <p class="editor-note">目录可用小写英文、数字、连字符和斜杠。网站会自动补上 /en/、/ja/ 等语言前缀。</p>
+    </div>
+    <div data-stage="1">
+      <div class="editor-header"><div><h2>日期与编号</h2><small>按发布日期生成八位日期目录。同一目录、同一天按首次保存顺序编号，草稿也占用序号。</small></div></div>
+      <div class="form-grid">
+        ${input('prefix', '文件名前缀', draft.prefix, 'required spellcheck="false"')}
+        ${input('trialDate', '预览日期（仅用于试算）', new Date().toLocaleDateString('sv-SE'), 'type="date"')}
+      </div>
+      <div class="path-examples">
+        <h3>下一篇文章的路径</h3><div id="path-examples" aria-live="polite"></div>
+      </div>
+      <p class="editor-note">共用源目录的分类或语言共用编号。预览不会占号，也不会移动已有文件。</p>
+    </div>${saveBar()}</form>`;
+  const list = $('#path-rules');
+  function renderRows() {
+    list.innerHTML =
+      draft.rules
+        .map((rule, index) => {
+          const options = state.locales
+            .map(
+              ({ code, label }) =>
+                `<option value="${escapeHtml(code)}" ${rule.locale === code ? 'selected' : ''}>${escapeHtml(label)}</option>`,
+            )
+            .join('');
+          return `<div class="path-row" data-rule="${index}">
+        <label><span>语言</span><select name="locale-${index}" data-field="locale">${options}</select></label>
+        <label><span>分类</span><input name="category-${index}" data-field="category" value="${escapeHtml(rule.category)}" placeholder="填写分类" required></label>
+        <label><span>源目录</span><input name="directory-${index}" data-field="directory" value="${escapeHtml(rule.directory)}" placeholder="如 gonggao" required spellcheck="false"></label>
+        <code class="rule-url"></code>
+        <button type="button" data-remove>移除</button>
+      </div>`;
+        })
+        .join('') || '<p class="editor-note">还没有绑定目录，请添加规则。</p>';
+    for (const row of list.querySelectorAll('[data-rule]')) updateRow(row);
+  }
+  function updateRow(row) {
+    const rule = draft.rules[row.dataset.rule];
+    const directory = paths.directoryName(rule.directory);
+    row.classList.toggle('removed', !!rule.removed);
+    for (const field of row.querySelectorAll('[data-field]')) field.disabled = !!rule.removed;
+    row.querySelector('[data-remove]').textContent = rule.removed ? '撤销' : '移除';
+    row.querySelector('.rule-url').textContent = rule.removed
+      ? '待移除'
+      : paths.validDirectory(directory)
+        ? paths.publicPath(rule.locale, directory)
+        : '请检查目录';
+  }
+  $('#add-rule').onclick = () => {
+    draft.rules.push({ locale: draft.rules.at(-1)?.locale || 'zh-CN', category: '', directory: '' });
+    renderRows();
+    markDirty();
+    list.lastElementChild.querySelector('[data-field=category]').focus();
+  };
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove]');
+    if (!button) return;
+    const row = button.closest('[data-rule]');
+    const rule = draft.rules[row.dataset.rule];
+    rule.removed = !rule.removed;
+    updateRow(row);
+    markDirty();
+  });
+  function editRule({ target }) {
+    const key = target.dataset.field;
+    if (key) {
+      const row = target.closest('[data-rule]');
+      draft.rules[row.dataset.rule][key] = target.value;
+      updateRow(row);
+      markDirty();
+    } else if (target.name === 'prefix' || target.name === 'trialDate') {
+      if (target.name === 'prefix') {
+        draft.prefix = target.value;
+        markDirty();
+      }
+      previewPaths();
+    }
+  }
+  $('#content-form').addEventListener('input', editRule);
+  $('#content-form').addEventListener('change', editRule);
+  renderRows();
+  setupForm();
+}
+
+function activeSettings() {
+  return paths.normalizeSettings(
+    {
+      rules: draft.rules.filter((rule) => !rule.removed),
+      prefix: stage === 0 ? state.pathSettings.prefix : draft.prefix,
+    },
+    state.locales,
+  );
+}
+
+function previewPaths() {
+  const preview = $('#path-examples');
+  try {
+    const settings = activeSettings();
+    const date = $('[name=trialDate]').value;
+    preview.innerHTML =
+      settings.rules
+        .map(({ locale, category }) => {
+          const slug = paths.nextPath(settings, state.posts, locale, category, date);
+          return `<div><span>${escapeHtml(langName(locale))} · ${escapeHtml(category)}</span><code>${escapeHtml(paths.publicPath(locale, slug))}</code></div>`;
+        })
+        .join('') || '所有绑定都已移除，新文章需要手动填写路径。';
+  } catch (error) {
+    preview.textContent = error.message;
+  }
+}
+
+function pathSummary(settings) {
+  const before = state.pathSettings;
+  const lines = [];
+  const match = (rules, rule) => rules.find((r) => r.locale === rule.locale && r.category === rule.category);
+  const label = (rule) => langName(rule.locale) + ' · ' + rule.category;
+  for (const old of before.rules) {
+    if (!match(settings.rules, old)) lines.push([label(old), '移除 /' + old.directory + '/']);
+  }
+  for (const rule of settings.rules) {
+    const old = match(before.rules, rule);
+    if (old?.directory !== rule.directory)
+      lines.push([label(rule), (old ? '/' + old.directory + '/ → ' : '新增 ') + '/' + rule.directory + '/']);
+  }
+  if (before.prefix !== settings.prefix) lines.push(['文件名前缀', before.prefix + ' → ' + settings.prefix]);
+  lines.push(['生效范围', '仅限新建文章和译文，保留现有文件与路径。']);
+  return lines;
+}
+
+function setupPostPath() {
+  const form = $('#content-form');
+  const { lang, category, date, slug, pathMode } = form.elements;
+  const settings = state.pathSettings;
+  const choices = $('#category-options');
+  choices.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button || category.value === button.value) return;
+    category.value = button.value;
+    category.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  let previous = lang.value,
+    manual = '';
+  function updatePath(event) {
+    if (event && ![lang, category, date, slug, pathMode].includes(event.target)) return;
+    if (isNew && previous !== lang.value) category.value = paths.categoryFor(settings, lang.value, category.value.trim());
+    if (!event || previous !== lang.value) {
+      choices.innerHTML = settings.rules
+        .filter((rule) => rule.locale === lang.value)
+        .map(({ category }) => `<button type="button" value="${escapeHtml(category)}">${escapeHtml(category)}</button>`)
+        .join('');
+    }
+    for (const choice of choices.querySelectorAll('button'))
+      choice.setAttribute('aria-pressed', String(choice.value === category.value.trim()));
+    previous = lang.value;
+    let hint = '已有文件的路径已锁定，修改日期或分类不会移动文件。';
+    if (isNew && pathMode.value === 'auto') {
+      slug.readOnly = true;
+      try {
+        slug.value = paths.nextPath(settings, state.posts, lang.value, category.value, date.value) || '';
+        hint = slug.value
+          ? '按语言、分类和发布日期分配。首次保存后路径固定。'
+          : '该语言和分类未绑定目录。请在「文章路径」添加规则，或切换到手动填写。';
+      } catch (error) {
+        slug.value = '';
+        hint = error.message;
+      }
+    } else if (isNew) {
+      if (slug.readOnly) slug.value = manual;
+      slug.readOnly = false;
+      manual = slug.value;
+      hint = '填写目录和文件名，无需语言前缀或 .md 后缀。保存后路径固定。';
+    }
+    $('#post-path-url').textContent = slug.value.trim() ? paths.publicPath(lang.value, slug.value.trim()) : '等待填写路径';
+    $('#post-path-note').textContent = hint;
+  }
+  form.addEventListener('input', updatePath);
+  form.addEventListener('change', updatePath);
+  updatePath();
+}
+
 function renderEditor() {
   if (section === 'languages') return renderDictionary();
   const heading = isNew
@@ -511,14 +708,20 @@ function renderEditor() {
   if (section === 'posts') {
     const m = draft.meta;
     fields = `<div data-stage="2"><div class="form-grid">
-      ${input('title', '文章标题', m.title, 'required placeholder="输入标题"')}
-      ${input('slug', '文章路径', draft.slug, `${isNew ? '' : 'readonly'} required placeholder="stories/my-first-story"`)}
+      <div class="full">${input('title', '文章标题', m.title, 'required placeholder="输入标题"')}</div>
       ${input('date', '发布日期', m.date, 'required placeholder="YYYY-MM-DD HH:mm:ss"')}
       <label>内容语言<select name="lang" ${draft.translationSource ? 'disabled' : ''}>${state.locales.map((l) => `<option value="${escapeHtml(l.code)}">${escapeHtml(l.label)}${l.status === 'live' ? '' : '（草稿）'}</option>`).join('')}</select></label>
-      ${input('category', '分类', m.categories?.[0] || '')}
-      ${input('tags', '标签（以逗号分隔）', (m.tag || m.tags || []).join(', '))}
+      <div>${input('category', '分类', m.categories?.[0] || '', 'autocomplete="off"')}<div id="category-options" role="group" aria-label="已绑定分类"></div></div>
+      <div>${input('tags', '标签（以逗号分隔）', (m.tag || m.tags || []).join(', '))}</div>
     </div>
-    <p class="editor-note">${isNew ? '路径请使用小写英文、数字和连字符，至少包含一层目录。保存后路径不可修改。' : '已保存的文章路径不可修改。'}</p>
+    <div class="post-path">
+      <div class="path-fields">
+        ${isNew ? '<label>分配方式<select name="pathMode"><option value="auto">自动分配</option><option value="manual">手动填写</option></select></label>' : ''}
+        ${input('slug', '文章路径', draft.slug, 'readonly placeholder="目录/日期/文件名" spellcheck="false" aria-describedby="post-path-note"')}
+      </div>
+      <div class="path-url">${icon('folder')}<code id="post-path-url" aria-live="polite"></code></div>
+      <p class="field-note" id="post-path-note"></p>
+    </div>
     <div class="checks">
       ${checkbox('draft', '草稿（不生成公开页面）', !!m.draft)}
       ${checkbox('listed', '显示在该语言文章列表', !!m.lang)}
@@ -544,6 +747,7 @@ function renderEditor() {
     `<form id="content-form" novalidate><div class="editor-header"><div><h2>${escapeHtml(heading)}</h2><small>${isNew ? '新建内容' : escapeHtml(selected)}</small></div>${section === 'posts' && !isNew ? '<button type="button" id="new-translation">新建译文</button>' : ''}</div>${fields}${saveBar()}</form>`;
   if (section === 'posts') {
     $('[name=lang]').value = postLanguage(draft);
+    setupPostPath();
     $('.cover-editor').addEventListener('input', previewCover);
     previewCover();
     function visibility() {
@@ -567,9 +771,7 @@ function renderEditor() {
   if (section === 'works') $('[name=description]').value = draft.text[workLocale]?.description || '';
   $('#content-form').addEventListener('input', markDirty);
   $('#content-form').addEventListener('change', markDirty);
-  $('[name=body]').addEventListener('input', () => {
-    $('#preview-frame').hidden = true;
-  });
+  $('#markdown').addEventListener('input', clearPreview);
   document.querySelectorAll('[data-work-locale]').forEach((button) =>
     button.addEventListener('click', () => {
       collect();
@@ -618,12 +820,15 @@ function collect() {
     return;
   }
   if (section === 'posts') {
-    if (isNew) draft.slug = value('slug').trim();
+    if (isNew) {
+      draft.slug = value('slug').trim();
+      draft.pathMode = value('pathMode');
+    }
     const m = draft.meta;
     m.title = value('title');
     m.date = value('date');
-    if (value('category') !== (m.categories?.[0] || ''))
-      m.categories = [value('category'), ...(m.categories?.slice(1) || [])].filter(Boolean);
+    if (value('category').trim() !== (m.categories?.[0] || ''))
+      m.categories = [value('category').trim(), ...(m.categories?.slice(1) || [])].filter(Boolean);
     if (value('tags') !== (m.tag || m.tags || []).join(', '))
       m[Object.hasOwn(m, 'tags') && !Object.hasOwn(m, 'tag') ? 'tags' : 'tag'] = value('tags')
         .split(/[,，]/)
@@ -670,9 +875,10 @@ function showStage() {
   const steps = sections[section].steps,
     back = $('[data-back]'),
     submit = $('.save-bar .primary');
-  back.hidden = section === 'notice' && stage === 0;
-  back.innerHTML =
-    icon('left') + ((section === 'posts' ? stage === 2 : stage === 1 && section !== 'notice') ? '返回列表' : '上一步');
+  if (section === 'paths' && stage === 1) previewPaths();
+  const firstStepForm = section === 'notice' || section === 'paths';
+  back.hidden = firstStepForm && stage === 0;
+  back.innerHTML = icon('left') + ((section === 'posts' ? stage === 2 : stage === 1 && !firstStepForm) ? '返回列表' : '上一步');
   const last = stage === steps.length - 2;
   submit.innerHTML = (last ? '核对修改' : '下一步 · ' + steps[stage + 1]) + icon('arrow');
   submit.disabled = last && !dirty && !isNew;
@@ -689,7 +895,7 @@ function setupForm() {
   form.addEventListener('submit', advance);
   $('[data-back]').addEventListener('click', () => {
     if (busy) return;
-    if (stage === (section === 'posts' ? 2 : 1) && section !== 'notice') return backToList();
+    if (stage === (section === 'posts' ? 2 : 1) && section !== 'notice' && section !== 'paths') return backToList();
     stage--;
     showStage();
     focusPage();
@@ -711,15 +917,24 @@ function validStage(form) {
     form.elements.namedItem(name).focus();
     return false;
   }
-  if (section === 'posts' && stage === 2) {
-    const slug = form.elements.slug.value.trim();
-    if (isNew) {
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(slug))
-        return invalid('slug', '路径需使用小写目录和名称，例如 stories/my-first-story。');
-      if (state.posts.some((p) => p.slug === slug)) return invalid('slug', '文章路径已存在，请换一个名称。');
+  if (section === 'paths') {
+    try {
+      activeSettings();
+    } catch (error) {
+      studioStatus(error.message, true);
+      return false;
     }
+  }
+  if (section === 'posts' && stage === 2) {
     if (!Number.isFinite(postTime({ meta: { date: form.elements.date.value.trim() } })))
       return invalid('date', '请填写有效日期，例如 2026-09-12 或 2026-09-12 10:00:00。');
+    if (isNew) {
+      const slug = form.elements.slug.value.trim();
+      if (!slug && form.elements.pathMode.value === 'auto') return invalid('category', $('#post-path-note').textContent);
+      if (!slug.includes('/') || !paths.validDirectory(slug))
+        return invalid('slug', '路径需使用小写目录和名称，例如 gonggao/20261225/post-1，请避开系统路由。');
+      if (state.posts.some((p) => p.slug === slug)) return invalid('slug', '文章路径已存在，请换一个名称。');
+    }
   }
   if (section === 'works' && stage === 1) {
     const id = form.elements.namedItem('id').value.trim();
@@ -796,6 +1011,7 @@ function summary() {
         old && visibility(old) !== visibility(draft) ? visibility(old) + ' → ' + visibility(draft) : visibility(draft),
       ],
       ['发布日期', m.date],
+      ['文章路径', paths.publicPath(postLanguage(draft), draft.slug)],
       ['分类与标签', [...(m.categories || []), ...(m.tag || m.tags || [])].join('、') || '无'],
       ['封面', cover.image || postCovers.illustrations[cover.illustration] + ' · ' + postCovers.tones[cover.tone]],
       ['正文', `${draft.body.trim().length} 字符${old ? (old.body === draft.body ? ' · 未修改' : ' · 已修改') : ''}`],
@@ -819,7 +1035,7 @@ function summary() {
     ];
   if (section === 'notice')
     return [
-      ['首页通知', draft.enabled ? '所有已接入语言显示' : '全部隐藏'],
+      ['全站通知', draft.enabled ? '所有语言、所有页面显示' : '全部隐藏'],
       ['样式', { bar: '底部通栏', pill: '悬浮胶囊', note: '左上便签' }[draft.style]],
       ...Object.entries(draft.content).map(([code, c]) => [
         langName(code),
@@ -958,6 +1174,12 @@ async function advance(event) {
     return;
   }
   if (!dirty && !isNew) return;
+  if (section === 'paths') {
+    const settings = activeSettings();
+    const result = await reviewWrite('article-paths', { settings }, '核对文章路径', pathSummary(settings));
+    if (result) await refreshAfterSave(result, selected);
+    return;
+  }
   collect();
   if (!validTranslations()) return;
   const key =
@@ -978,13 +1200,14 @@ function renderNotice() {
   const styles = [
     ['bar', '底部通栏', '固定在窗口底部，铺满整行'],
     ['pill', '悬浮胶囊', '底部居中，宽度随短消息变化'],
-    ['note', '左上便签', '贴在主视觉上，随首页滚动离开'],
+    ['note', '左上便签', '显示在页面上方，随页面滚动离开'],
   ];
   const current = draft.content[selected];
   const icon = (file, id) =>
     `<svg class="ui-icon" aria-hidden="true" viewBox="0 0 ${file === 'library' ? '1024 1024' : '24 24'}"><use href="/asset/img/icon/${file}.svg#icon-${id}"></use></svg>`;
   $('#editor').innerHTML = `<form id="content-form" novalidate><div data-stage="0">
-    <div class="checks">${checkbox('enabled', '在所有语言的首页显示通知', draft.enabled)}</div>
+    <div class="checks">${checkbox('enabled', '在所有语言的全部页面显示通知', draft.enabled)}</div>
+    <p class="editor-note">访客关闭后，切换页面或语言都会保持隐藏。强制刷新或更新通知文案后会再次显示。</p>
     <fieldset class="notice-styles"><legend>显示样式</legend>
       ${styles.map(([id, title, hint]) => `<label><input type="radio" name="style" value="${id}" ${draft.style === id ? 'checked' : ''}><b>${title}</b><small>${hint}</small></label>`).join('')}
     </fieldset>
@@ -1011,7 +1234,7 @@ function renderNotice() {
   form.elements.text.value = current.text;
   const draw = () => {
     const copy = draft.content[selected];
-    $('.preview-label').textContent = draft.enabled ? '样式预览' : '样式预览 · 首页已隐藏';
+    $('.preview-label').textContent = draft.enabled ? '样式预览' : '样式预览 · 全站已隐藏';
     $('.notice-preview .privacy-notice').dataset.noticeStyle = draft.style;
     $('.notice-message > span').textContent = copy.text;
     $('.notice-message a').hidden = !copy.link;
@@ -1132,7 +1355,7 @@ function openButtonEditor(body, selection) {
     dialog.close();
     body.setRangeText(leading + formatButton(label.value, href.value) + trailing, from, to, 'end');
     body.focus();
-    markDirty();
+    body.dispatchEvent(new Event('input', { bubbles: true }));
     preview();
   };
   update();
@@ -1189,13 +1412,25 @@ function chooseAsset(asset) {
     field.focus();
   }
 }
+let previewRevision = 0;
+function clearPreview() {
+  previewRevision++;
+  $('#preview-output').replaceChildren();
+}
 async function preview() {
-  const frame = $('#preview-frame');
-  const body = $('[name=body]').value;
+  const output = $('#preview-output');
+  const body = $('#markdown').value;
+  const revision = ++previewRevision;
+  const current = () => revision === previewRevision && output.isConnected && !output.closest('[hidden]');
   try {
     const { html } = await api('preview', { body, kind: section });
-    if (!frame.isConnected || body !== $('[name=body]').value) return;
-    frame.hidden = false;
+    if (!current()) return;
+    // Reusing a previously hidden sandbox can leave its next document with a zero-sized body.
+    const frame = document.createElement('iframe');
+    frame.id = 'preview-frame';
+    frame.className = 'preview';
+    frame.title = '正文预览';
+    frame.setAttribute('sandbox', '');
     // The sandbox has an opaque origin. Copy only the editor's own button rules.
     const buttonStyles = Array.from($('#button-styles').sheet?.cssRules ?? [], (rule) => rule.cssText).join('\n');
     frame.srcdoc = `<!doctype html><html><head>
@@ -1205,9 +1440,10 @@ async function preview() {
         img{max-width:100%;height:auto}a{color:#15715b;pointer-events:none}pre{white-space:pre-wrap}h1,h2,h3{line-height:1.4}
         ${buttonStyles}
       </style></head><body>${html}</body></html>`;
+    output.replaceChildren(frame);
     frame.scrollIntoView({ block: 'nearest' });
   } catch (error) {
-    studioStatus(error.message, true);
+    if (current()) studioStatus(error.message, true);
   }
 }
 
@@ -1275,7 +1511,7 @@ function startNew() {
             title: '',
             date: new Date().toLocaleDateString('sv-SE'),
             lang: postLocale,
-            categories: [postLocale === 'ja' ? 'お知らせ' : postLocale === 'en' ? 'News' : '公告'],
+            categories: [paths.categoryFor(state.pathSettings, postLocale)].filter(Boolean),
             tag: [],
             draft: true,
           },
@@ -1383,7 +1619,7 @@ function renderLanguageMenu() {
     .map((locale) => {
       const art = ['zh-CN', 'en', 'ja'].includes(locale.code) ? locale.code : 'other';
       return `<button type="button" class="language-door" data-article-language="${escapeHtml(locale.code)}">
-      <svg class="landscape" viewBox="0 0 360 180" aria-hidden="true"><use href="/landscapes.svg#${art}"/><use href="/landscapes.svg#paper"/></svg>
+      <svg class="landscape" viewBox="0 0 360 180" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><use href="/landscapes.svg#${art}"/><use href="/landscapes.svg#paper"/></svg>
       <strong>${escapeHtml(locale.label)}</strong><span>${escapeHtml(locale.code)}</span>
       <small>${state.posts.filter((p) => postLanguage(p) === locale.code).length} 篇文章${locale.status === 'live' ? '' : ' · 准备中'} ${icon('arrow')}</small>
     </button>`;
@@ -1429,11 +1665,19 @@ $('#translation-form').addEventListener('submit', (event) => {
   setSection();
   postLocale = lang;
   if (!source) return startNew();
-  const base = `stories/${source.slug.replaceAll('/', '-')}-${lang.toLowerCase()}`;
-  let slug = base,
-    index = 2;
-  while (state.posts.some((p) => p.slug === slug)) slug = `${base}-${index++}`;
-  draft = { slug, meta: { ...copy(source.meta), title: '', lang, draft: true }, body: '', translationSource: source.slug };
+  const category = paths.categoryFor(state.pathSettings, lang, source.meta.categories?.[0]);
+  draft = {
+    slug: '',
+    meta: {
+      ...copy(source.meta),
+      title: '',
+      lang,
+      draft: true,
+      categories: [category, ...(source.meta.categories?.slice(1) || [])].filter(Boolean),
+    },
+    body: '',
+    translationSource: source.slug,
+  };
   delete draft.meta.language;
   delete draft.meta.translationKey;
   delete draft.meta.pinned;

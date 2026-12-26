@@ -141,8 +141,7 @@ const measureNotice = () => {
   noticeSpace = height;
   document.documentElement.style.setProperty('--notice-space', `${height}px`);
 };
-notice?.querySelector('[data-dismiss-notice]')?.addEventListener('click', () => {
-  notice.classList.add('dismissed');
+notice?.addEventListener('noticechange', () => {
   measureNotice();
   invalidatePickupFit();
 });

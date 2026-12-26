@@ -6,6 +6,7 @@ import { parse } from 'yaml';
 import { Window } from 'happy-dom';
 import { versionedUrl } from './icon-assets.mjs';
 const code=ts.transpileModule(fs.readFileSync('src/scripts/site.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
+const noticeCode=fs.readFileSync('src/scripts/notice.js','utf8');
 function setup(file='dist/index.html', reducedMotion=false, hash=''){
   const window=new Window({url:'https://www.moeqy.com/'+hash,settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});
   window.document.write(fs.readFileSync(file,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,''));
@@ -13,6 +14,7 @@ function setup(file='dist/index.html', reducedMotion=false, hash=''){
     const matchMedia=window.matchMedia.bind(window);
     window.matchMedia=query=>{const media=matchMedia(query);if(query.includes('prefers-reduced-motion'))Object.defineProperty(media,'matches',{value:true});return media;};
   }
+  if(window.document.querySelector('[data-notice-id]'))window.eval(noticeCode);
   window.eval(code);
   return window;
 }
@@ -165,7 +167,7 @@ test('Reduced motion closes the menu immediately, including on English pages',()
   toggle.click();assert.equal(toggle.getAttribute('aria-label'),'Close menu');toggle.click();assert.equal(menu.open,false);assert.equal(toggle.getAttribute('aria-label'),'Open menu');
   w.happyDOM.abort();
 });
-test('Home notice follows studio visibility and dismissal is page-local',()=>{
+test('The shared notice follows studio visibility and remembers the same announcement in all languages',()=>{
   const settings=JSON.parse(fs.readFileSync('src/data/home-notice.json','utf8'));
   for(const lang of ['','en/','ja/']){
     const w=setup(`dist/${lang}index.html`);const d=w.document;
@@ -179,7 +181,7 @@ test('Home notice follows studio visibility and dismissal is page-local',()=>{
       assert.equal(notice.querySelector('a')?.textContent.trim() || '',copy.link.trim());
       notice.querySelector('[data-dismiss-notice]').click();
       assert.equal(notice.classList.contains('dismissed'),true);
-      assert.equal(w.localStorage.length,0);
+      assert.equal(w.localStorage.getItem('moeqy.dismissedNotice'),notice.dataset.noticeId);
     }
     const pieces=d.querySelectorAll('#pickup-copy .pickup-meta .pickup-triangles[aria-hidden=true] > g');
     assert.equal(pieces.length,3);
@@ -187,6 +189,66 @@ test('Home notice follows studio visibility and dismissal is page-local',()=>{
     assert.equal(d.querySelector('#pickup-copy .pickup-meta .ui-icon, .pickup-triangle'),null);
     w.happyDOM.abort();
   }
+});
+test('Dismissal survives navigation, syncs across tabs and updates on history restores',t=>{
+  const w=new Window({url:'https://www.moeqy.com/works/'});
+  t.after(()=>w.happyDOM.abort());
+  w.document.body.innerHTML='<aside data-notice-id="v1"><button data-dismiss-notice>Close</button></aside>';
+  const notice=w.document.querySelector('aside'), hidden=()=>notice.classList.contains('dismissed');
+  w.localStorage.setItem('moeqy.dismissedNotice','v1');
+  w.eval(noticeCode);
+  assert.ok(hidden());
+  w.localStorage.removeItem('moeqy.dismissedNotice');
+  w.dispatchEvent(new w.StorageEvent('storage',{key:'moeqy.dismissedNotice'}));
+  assert.ok(!hidden());
+  w.localStorage.setItem('moeqy.dismissedNotice','v1');
+  w.dispatchEvent(Object.assign(new w.Event('pageshow'),{persisted:true}));
+  assert.ok(hidden());
+  w.localStorage.setItem('moeqy.dismissedNotice','older-message');
+  w.dispatchEvent(Object.assign(new w.Event('pageshow'),{persisted:true}));
+  assert.ok(!hidden(),'A new announcement is visible');
+});
+test('Only a hard reload resets dismissal, with cache detection for browser-controlled reloads',t=>{
+  const open=(type,shortcut,downloaded)=>{
+    const w=new Window({url:'https://www.moeqy.com/en/archives/',settings:{disableCSSFileLoading:true}});
+    t.after(()=>w.happyDOM.abort());
+    w.document.head.innerHTML='<link rel="stylesheet" href="/style.css">';
+    w.document.body.innerHTML='<aside data-notice-id="v1"><button data-dismiss-notice>Close</button></aside>';
+    w.localStorage.setItem('moeqy.dismissedNotice','v1');
+    if(shortcut)w.sessionStorage.setItem('moeqy.noticeReload',shortcut);
+    Object.defineProperty(w,'performance',{value:{
+      timeOrigin:Date.now(),getEntriesByType:()=>[{type}],
+      getEntriesByName:()=>[{transferSize:downloaded?1500:0,encodedBodySize:1200}]
+    }});
+    w.eval(noticeCode);
+    return w;
+  };
+  const source=open('navigate',null,true);
+  const press=keys=>{
+    source.dispatchEvent(new source.KeyboardEvent('keydown',keys));
+    return source.sessionStorage.getItem('moeqy.noticeReload');
+  };
+  const dismissed=w=>w.document.querySelector('aside').classList.contains('dismissed');
+  assert.ok(dismissed(source));
+  assert.ok(dismissed(open('reload',press({key:'F5'}),true)));
+  assert.ok(dismissed(open('reload',press({code:'KeyR',ctrlKey:true}),true)));
+  assert.ok(dismissed(open('reload',null,false)));
+  assert.ok(dismissed(open('back_forward',null,true)));
+  for(const keys of [{key:'F5',ctrlKey:true},{code:'KeyR',ctrlKey:true,shiftKey:true},{code:'KeyR',metaKey:true,shiftKey:true}]){
+    const hard=open('reload',press(keys),false);
+    assert.ok(!dismissed(hard));
+    assert.equal(hard.localStorage.getItem('moeqy.dismissedNotice'),null);
+  }
+  assert.ok(!dismissed(open('reload',null,true)));
+});
+test('Notice can still be dismissed when browser storage is blocked',t=>{
+  const w=new Window();
+  t.after(()=>w.happyDOM.abort());
+  w.document.body.innerHTML='<aside data-notice-id="v1"><button data-dismiss-notice>Close</button></aside>';
+  Object.defineProperty(w,'localStorage',{get(){throw new Error('blocked');}});
+  w.eval(noticeCode);
+  w.document.querySelector('button').click();
+  assert.ok(w.document.querySelector('aside').classList.contains('dismissed'));
 });
 test('Footers omit Passport and keep the localized privacy link text-only',()=>{
   for(const prefix of ['', 'en/', 'ja/']){

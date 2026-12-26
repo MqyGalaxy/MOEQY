@@ -1,15 +1,21 @@
 ---
+import { createHash } from 'node:crypto';
 import Icon from './Icon.astro';
 import settings from '../data/home-notice.json';
-import { translations, ui, type Lang } from '../lib/content';
+import { liveLanguages, translations, ui, type Lang } from '../lib/content';
+import noticeScript from '../scripts/notice.js?raw';
 import '../styles/home-notice.css';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const { text, link, href } = translations[lang].index.window;
+// All translations belong to one announcement. A new message gets a fresh ID.
+const messages = liveLanguages.map(code => translations[code].index.window);
+const noticeId = createHash('sha256').update(JSON.stringify(messages)).digest('hex').slice(0, 16);
 ---
 {settings.enabled && text && (
-  <aside class="privacy-notice" data-notice-style={settings.style} aria-label={ui(lang, 'Home notice', '首页通知')}>
+  <aside class="privacy-notice" data-notice-style={settings.style} data-notice-id={noticeId} aria-label={ui(lang, 'Site notice', '全站通知')}>
+    <script is:inline data-notice-init set:html={noticeScript} />
     <span class="notice-stamp" aria-hidden="true"><Icon name="mail" /><b>NOTICE</b></span>
     <p class="notice-message">
       <span>{text}</span>

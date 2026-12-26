@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { createHash } from 'node:crypto';
 import { parse } from 'yaml';
 import { postFixture } from './post-fixture.mjs';
+import * as paths from '../tools/content-studio/article-paths.mjs';
 import * as postCovers from '../src/data/post-covers.mjs';
 import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import { Window } from 'happy-dom';
@@ -34,7 +35,7 @@ function publicContent(root){
 }
 function ui(t,store){
   const w=new Window({url:'http://127.0.0.1:4322/',settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});t.after(()=>w.happyDOM.abort());
-  w.structuredClone=structuredClone;w.__helpers=helpers;w.__postCovers=postCovers;
+  w.structuredClone=structuredClone;w.__helpers=helpers;w.__paths=paths;w.__postCovers=postCovers;
   w.document.write(fs.readFileSync('tools/content-studio/index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,''));
   w.fetch=async(url,options)=>{
     const input=options?.body?JSON.parse(options.body):{};
@@ -46,7 +47,7 @@ function ui(t,store){
   const canvas=fs.readFileSync('tools/content-studio/relation-canvas.js','utf8').replace(/^import .*;$/gm,'').replace('export function mountRelationCanvas','window.__mountRelationCanvas=function mountRelationCanvas');
   w.eval(`(()=>{const {applyRelationOperations,relationGroups,postLanguage,postDate,postStatus}=window.__helpers;${canvas}})()`);
   const studio=fs.readFileSync('tools/content-studio/studio.js','utf8').replace(/^import .*;$/gm,'').replace('export {};','');
-  w.eval(`(()=>{const {postLanguage,postDate,postTime,postStatus,comparePosts,relationGroups}=window.__helpers;const postCovers=window.__postCovers;const mountRelationCanvas=window.__mountRelationCanvas;${studio}})()`);
+  w.eval(`(()=>{const {postLanguage,postDate,postTime,postStatus,comparePosts,relationGroups}=window.__helpers;const paths=window.__paths;const postCovers=window.__postCovers;const mountRelationCanvas=window.__mountRelationCanvas;${studio}})()`);
   return {w,d:w.document,flush:()=>new Promise(resolve=>setTimeout(resolve,15))};
 }
 
@@ -124,10 +125,14 @@ test('Translation UI requires a target locale, cancellation writes nothing, and 
   assert.equal(d.querySelector('#translation-form').elements.targetLanguage.value,'ja');
   d.querySelector('#translation-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
   assert.equal(d.querySelector('[name=lang]').value,'ja',d.querySelector('[name=lang]').outerHTML + d.querySelector('#article-language-name').textContent);assert.equal(store.snapshot().posts.length,1);
+  assert.equal(d.querySelector('[name=category]').value,'お知らせ');
+  assert.equal(d.querySelector('#post-path-url').textContent,'/ja/news/20260912/post-1/');
   d.querySelector('#back-to-languages').click();await flush();d.querySelector('#confirm-dialog').close('discard');await flush();
   assert.equal(store.snapshot().revision,revision);
   d.querySelector('[data-article-language="zh-CN"]').click();d.querySelector('.item').click();await flush();d.querySelector('#new-translation').click();await flush();
   d.querySelector('[name=targetLanguage]').value='en';d.querySelector('#translation-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  assert.equal(d.querySelector('[name=category]').value,'News');
+  assert.equal(d.querySelector('#post-path-url').textContent,'/en/news/20260912/post-1/');
   for(const [name,value] of [['title','English version'],['body','## English introduction']]){const field=d.querySelector(`[name=${name}]`);field.value=value;field.dispatchEvent(new w.Event('input',{bubbles:true}));}
   d.querySelector('.save-bar .primary').click();
   d.querySelector('#content-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await flush();

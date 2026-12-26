@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { parse } from 'yaml';
 import { postFixture } from './post-fixture.mjs';
+import * as paths from '../tools/content-studio/article-paths.mjs';
 import * as postCovers from '../src/data/post-covers.mjs';
 import { renderArticleMarkdown } from '../src/lib/article-markdown.mjs';
 import { createHash } from 'node:crypto';
@@ -27,7 +28,7 @@ function fixture(t){
   write('src/content/posts/stories/original.md','---\n# Preserve metadata\ntitle: Original\ndate: 2026-09-12\nlang: zh-CN\ncategories: [公告]\ntag: [1]\ncustom: kept\n---\n\nOriginal content.');
   write('public/cover.png',Buffer.from([137,80,78,71,13,10,26,10]));
   for(const file of ['src/data/post-covers.mjs','src/styles/post-cover.css','public/img/icon/news.svg'])write(file,fs.readFileSync(file));
-  for(const file of ['index.html','studio.js','studio.css','landscapes.svg','article-relations.mjs','relation-canvas.js'])write(`tools/content-studio/${file}`,fs.readFileSync(`tools/content-studio/${file}`));
+  for(const file of ['index.html','studio.js','studio.css','landscapes.svg','article-paths.mjs','article-relations.mjs','relation-canvas.js'])write(`tools/content-studio/${file}`,fs.readFileSync(`tools/content-studio/${file}`));
   return {root,store:createStore(root),write};
 }
 function post(store,slug='stories/new-post',meta={}){return {slug,isNew:true,meta:{title:'New story',date:'2026-09-12',lang:'zh-CN',categories:['公告'],tag:[],...meta},body:'## Hello\n\nA new story.',revision:store.snapshot().revision};}
@@ -49,6 +50,54 @@ test('Studio adds and edits posts, preserving unknown YAML and backups, and dete
   const rootPost=store.snapshot().posts.find(p=>p.slug==='post-1');
   store.savePost({...rootPost,isNew:false,body:'Updated root article.',revision:store.snapshot().revision});
   assert.equal(store.snapshot().posts.find(p=>p.slug==='post-1').body,'Updated root article.');
+});
+test('Automatic paths use one eight-digit day and the next saved number, including drafts and gaps',t=>{
+  const {store,root}=fixture(t);
+  const reviewer=createStore(root,{reviewOnly:true});
+  const article=(meta={})=>({...post(store,'',{date:'2026-12-25 09:00:00',...meta}),pathMode:'auto'});
+  const first=article({draft:true});
+  const preview=reviewer.savePost(first);
+  assert.deepEqual(preview.files,[{file:'src/content/posts/gonggao/20261225/post-1.md',create:true}]);
+  assert.equal(store.snapshot().revision,first.revision);
+  assert.equal(store.savePost(first).slug,'gonggao/20261225/post-1');
+  assert.throws(()=>store.savePost(first),e=>e.status===409);
+  assert.throws(()=>store.savePost({...article(),slug:'gonggao/20261225/post-5'}),e=>e.status===409);
+  assert.equal(store.savePost(article({date:'2026/12/25 08:30'})).slug,'gonggao/20261225/post-2');
+  assert.equal(store.savePost(article({categories:['产品']})).slug,'chanpin/20261225/post-1');
+  assert.equal(store.savePost(article({date:'2026-12-26'})).slug,'gonggao/20261226/post-1');
+  assert.equal(store.savePost(article({lang:'en',categories:['News']})).slug,'news/20261225/post-1');
+  store.savePost(post(store,'gonggao/20261225/post-10'));
+  assert.equal(store.savePost(article()).slug,'gonggao/20261225/post-11');
+  assert.throws(()=>store.savePost(article({categories:['其他']})),/没有绑定/);
+  const saved=store.snapshot().posts.find(p=>p.slug===preview.slug);
+  saved.meta.date='2026-12-29';
+  saved.meta.categories=['产品'];
+  assert.equal(store.savePost({...saved,revision:store.snapshot().revision,isNew:false}).slug,preview.slug);
+});
+test('Path settings reject unsafe or duplicate bindings and participate in reviews, backups and version checks',t=>{
+  const {store,root}=fixture(t);
+  const {pathSettings:settings,revision}=store.snapshot();
+  const stale={...post(store,''),pathMode:'auto'};
+  const config='src/data/article-paths.json';
+  for(const directory of ['../escaped','/en/news/','aux','news//new','faq','works/mine','a.b','NEWS']){
+    settings.rules[0].directory=directory;
+    assert.throws(()=>store.savePaths({settings,revision}),/目录无效/);
+  }
+  settings.rules[0].directory='/updates/cn/';
+  const invalid=rule=>store.savePaths({settings:{...settings,rules:[...settings.rules,rule]},revision});
+  assert.throws(()=>invalid({...settings.rules[0],category:' 公告 '}),/重复绑定/);
+  assert.throws(()=>invalid({...settings.rules[0],locale:'zz'}),/已登记/);
+  assert.throws(()=>store.savePaths({settings:{...settings,prefix:'../post'},revision}),/前缀/);
+  const review=createStore(root,{reviewOnly:true}).savePaths({settings,revision});
+  assert.deepEqual(review.files,[{file:config,create:true}]);
+  assert.ok(!fs.existsSync(path.join(root,config)));
+  const saved=store.savePaths({settings,revision});
+  assert.throws(()=>store.savePost(stale),e=>e.status===409);
+  assert.throws(()=>store.savePaths({settings,revision}),e=>e.status===409);
+  assert.equal(createStore(root).snapshot().pathSettings.rules[0].directory,'updates/cn');
+  const second=store.savePaths({settings:{...settings,prefix:'story'},revision:saved.revision});
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,second.backup,config),'utf8')).prefix,'post');
+  assert.equal(store.savePost({...post(store,''),pathMode:'auto'}).slug,'updates/cn/20260912/story-1');
 });
 test('Studio requires complete live work translations and commits JSON plus both Markdown files together',t=>{
   const {store,root}=fixture(t);const input=work(store);
@@ -115,13 +164,15 @@ test('Studio HTTP service rejects cross-origin, bad Host and missing-token write
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
   const origin=`http://127.0.0.1:${server.address().port}`;
   const state=await (await fetch(`${origin}/api/state`)).json();assert.ok(state.token);
-  for(const file of ['post-covers.mjs','post-cover.css','asset/img/icon/news.svg','landscapes.svg']){
+  for(const file of ['post-covers.mjs','post-cover.css','asset/img/icon/news.svg','landscapes.svg','article-paths.mjs']){
     assert.equal((await fetch(`${origin}/${file}`)).status,200,file);
   }
   const send=(endpoint,headers,data={})=>fetch(`${origin}/api/${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
   assert.equal((await send('notice',{})).status,403);
   const fields={text:'News',link:'',href:''};
   assert.equal(state.canReview,true);
+  const pathsReview=await send('review/article-paths',{'X-Studio-Token':state.token},{revision:state.revision,settings:state.pathSettings});
+  assert.deepEqual((await pathsReview.json()).files,[{file:'src/data/article-paths.json',create:true}]);
   const review=await send('review/notice',{'X-Studio-Token':state.token},{revision:state.revision,enabled:true,style:'note',content:{'zh-CN':fields,en:fields}});
   assert.deepEqual((await review.json()).files.map(f=>f.file),['src/data/home-notice.json','src/data/zh-CN.yml','src/data/en.yml']);
   assert.equal((await (await fetch(`${origin}/api/state`)).json()).revision,state.revision);
@@ -137,6 +188,17 @@ test('Studio HTTP service rejects cross-origin, bad Host and missing-token write
   assert.equal((await fetch(`${origin}/asset/..%2f..%2fpackage.json`)).status,404);
   const preview=await (await send('preview',{'X-Studio-Token':state.token},{body:'## Preview\n\n![cover](/cover.png)'})).json();
   assert.match(preview.html,/<h2>Preview/);assert.match(preview.html,/\/asset\/cover.png/);
+  const imagePath=preview.html.match(/<img src="([^"]+)"/)[1];
+  assert.ok(!imagePath.includes(state.token));
+  const imageHeaders={'Sec-Fetch-Site':'cross-site','Sec-Fetch-Dest':'image'};
+  const image=await fetch(origin+imagePath,{headers:imageHeaders});
+  assert.equal(image.status,200);
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()),fs.readFileSync(path.join(root,'public/cover.png')));
+  for(const url of ['/asset/cover.png','/api/state','/preview/other/asset/cover.png']){
+    assert.equal((await fetch(origin+url,{headers:imageHeaders})).status,403);
+  }
+  assert.equal((await fetch(origin+imagePath,{headers:{...imageHeaders,'Sec-Fetch-Dest':'document'}})).status,403);
+  assert.equal((await fetch(origin+imagePath.replace('cover.png','file.json'),{headers:imageHeaders})).status,404);
   const body='::button[站内](/privacy/)\n::button[站外](https://blog.moeqy.com/)';
   const buttonPreview=await (await send('preview',{'X-Studio-Token':state.token},{kind:'posts',body})).json();
   assert.equal(buttonPreview.html,renderArticleMarkdown(body));
@@ -178,11 +240,11 @@ async function studioUI(t){
     const input=options?.body?JSON.parse(options.body):{};
     const target=url.startsWith('/api/review/')?reviewer:store;
     url=url.replace('/api/review/','/api/');
-    const routes={'/api/state':()=>({...store.snapshot(),token:'test'}),'/api/work':()=>target.saveWork(input),'/api/notice':()=>target.saveNotice(input),'/api/post':()=>target.savePost(input),'/api/dictionary':()=>target.saveDictionary(input),'/api/locale':()=>target.addLocale(input),'/api/upload':()=>target.upload(input),'/api/preview':()=>({html:renderArticleMarkdown(input.body)})};
+    const routes={'/api/state':()=>({...store.snapshot(),token:'test'}),'/api/article-paths':()=>target.savePaths(input),'/api/work':()=>target.saveWork(input),'/api/notice':()=>target.saveNotice(input),'/api/post':()=>target.savePost(input),'/api/dictionary':()=>target.saveDictionary(input),'/api/locale':()=>target.addLocale(input),'/api/upload':()=>target.upload(input),'/api/preview':()=>({html:renderArticleMarkdown(input.body)})};
     try{const result=routes[url]();return {ok:true,json:async()=>({...result,canReview:true})};}catch(error){return {ok:false,json:async()=>({error:error.message})};}
   };
-  window.__postCovers=postCovers;window.__relationHelpers=relationHelpers;window.__buttons=buttonHelpers;
-  window.eval(`(()=>{const {postLanguage,postDate,postTime,postStatus,comparePosts,relationGroups}=window.__relationHelpers;const {buttonDestination,formatButton,parseButton}=window.__buttons;const postCovers=window.__postCovers;const mountRelationCanvas=()=>{};${fs.readFileSync('tools/content-studio/studio.js','utf8').replace(/^import .*;$/gm,'').replace('export {};','')}})()`);
+  window.__paths=paths;window.__postCovers=postCovers;window.__relationHelpers=relationHelpers;window.__buttons=buttonHelpers;
+  window.eval(`(()=>{const {postLanguage,postDate,postTime,postStatus,comparePosts,relationGroups}=window.__relationHelpers;const {buttonDestination,formatButton,parseButton}=window.__buttons;const paths=window.__paths;const postCovers=window.__postCovers;const mountRelationCanvas=()=>{};${fs.readFileSync('tools/content-studio/studio.js','utf8').replace(/^import .*;$/gm,'').replace('export {};','')}})()`);
   const flush=()=>new Promise(resolve=>setTimeout(resolve,10));await flush();
   const d=window.document;assert.equal(d.querySelectorAll('.language-door').length,2,d.querySelector('#status').textContent);
   const change=(name,value)=>{const e=d.querySelector(`[name="${name}"]`);e.value=value;e.dispatchEvent(new window.Event('input',{bubbles:true}));};
@@ -195,6 +257,54 @@ async function confirmChanges(d,flush){
   d.querySelector('#review-confirm').click();await flush();
   assert.equal(d.querySelector('#review-dialog').open,false);
 }
+test('Path editor previews compact dates, supports undo and only commits confirmed directory rules',async t=>{
+  const {store,d,change,flush}=await studioUI(t);
+  const click=selector=>d.querySelector(selector).click();
+  const revision=store.snapshot().revision;
+  click('[data-section=paths]');await flush();
+  assert.equal(d.querySelectorAll('[data-rule]').length,4);
+  click('[data-remove]');
+  assert.ok(d.querySelector('[name=directory-0]').disabled);
+  click('[data-remove]');
+  change('directory-0','/bulletins/');
+  click('#add-rule');
+  change('locale-4','zh-CN');change('category-4','公告');change('directory-4','notes');
+  click('.save-bar .primary');
+  assert.match(d.querySelector('#status').textContent,/重复绑定/);
+  change('category-4','随笔');
+  click('.save-bar .primary');
+  change('trialDate','2026-12-25');
+  assert.ok(d.querySelector('#path-examples').textContent.includes('/bulletins/20261225/post-1/'));
+  click('[data-back]');
+  assert.equal(d.querySelector('[name=directory-0]').value,'/bulletins/');
+  click('.save-bar .primary');
+  click('.save-bar .primary');await flush();
+  assert.ok(d.querySelector('#review-content').textContent.includes('/gonggao/ → /bulletins/'));
+  click('#review-cancel');await flush();
+  assert.equal(store.snapshot().revision,revision);
+  click('.save-bar .primary');await confirmChanges(d,flush);
+  assert.equal(store.snapshot().pathSettings.rules.length,5);
+  click('[data-section=posts]');await flush();click('[data-article-language="zh-CN"]');click('#create');await flush();
+  const slug=d.querySelector('[name=slug]');
+  change('title','New');change('date','2026-12-25');
+  assert.equal(slug.value,'bulletins/20261225/post-1');
+  change('category','随笔');
+  assert.equal(slug.value,'notes/20261225/post-1');
+  click('#category-options button[value="产品"]');
+  assert.equal(slug.value,'chanpin/20261225/post-1');
+  change('lang','en');
+  assert.equal(d.querySelector('#post-path-url').textContent,'/en/products/20261225/post-1/');
+  change('category','Other');
+  click('.save-bar .primary');
+  assert.match(d.querySelector('#status').textContent,/未绑定目录/);
+  change('pathMode','manual');change('slug','stories/other');
+  change('pathMode','auto');change('pathMode','manual');
+  assert.equal(slug.value,'stories/other');
+  change('category','News');change('pathMode','auto');
+  click('.save-bar .primary');change('body','Hello.');click('.save-bar .primary');await confirmChanges(d,flush);
+  assert.ok(store.snapshot().posts.some(p=>p.slug==='news/20261225/post-1'));
+  assert.equal(d.querySelector('[name=slug]').readOnly,true);
+});
 test('Studio validates each step, keeps cancelled edits, and rechecks conflicts after review',async t=>{
   const {store,d,change,flush,root}=await studioUI(t);
   const click=selector=>d.querySelector(selector).click();
@@ -325,6 +435,38 @@ test('News pin can be set and removed in the studio without changing publication
   assert.equal(current.meta.custom,'kept');
   assert.doesNotMatch(d.querySelector('.item .badge').textContent,/置顶/);
   assert.throws(()=>store.savePost(post(store,'stories/bad-pin',{pinned:'false'})),/置顶/);
+});
+test('Markdown preview replaces the sandbox after each edit and ignores late responses',async t=>{
+  const {store,window,d,change,flush}=await studioUI(t);
+  const revision=store.snapshot().revision;
+  const click=selector=>d.querySelector(selector).click();
+  click('[data-id="stories/original"]');await flush();
+  click('.save-bar .primary');
+  for(const text of ['First','Second','Third']){
+    change('body','## '+text);
+    assert.equal(d.querySelector('#preview-frame'),null);
+    click('#preview');await flush();
+    const frame=d.querySelector('#preview-frame');
+    assert.equal(frame.hidden,false);
+    assert.equal(frame.getAttribute('sandbox'),'');
+    assert.ok(frame.srcdoc.includes('<h2>'+text+'</h2>'));
+    assert.equal(d.querySelectorAll('iframe').length,1);
+  }
+  const fetch=window.fetch;
+  let finish;
+  window.fetch=(...args)=>new Promise(resolve=>{finish=()=>resolve(fetch(...args));});
+  change('body','## Delayed');click('#preview');
+  window.fetch=fetch;
+  change('body','## Latest');click('#preview');await flush();
+  const latest=d.querySelector('#preview-frame');
+  finish();await flush();
+  assert.equal(d.querySelector('#preview-frame'),latest);
+  assert.match(latest.srcdoc,/<h2>Latest<\/h2>/);
+  click('[data-insert=bold]');
+  assert.equal(d.querySelector('#preview-frame'),null);
+  click('#preview');await flush();
+  assert.match(d.querySelector('#preview-frame').srcdoc,/<strong>/);
+  assert.equal(store.snapshot().revision,revision);
 });
 test('Article editor inserts, previews, updates and saves an explicit Markdown button',async t=>{
   const {store,window,d,change,flush}=await studioUI(t);

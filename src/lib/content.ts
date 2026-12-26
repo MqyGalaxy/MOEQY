@@ -44,7 +44,8 @@ export const posts: Post[] = Object.entries(postSources).flatMap<Post>(([file, r
   };
 }).sort((a,b) => b.dateTime.localeCompare(a.dateTime) || a.slug.localeCompare(b.slug));
 export const postsFor = (lang: Lang) => posts.filter(p => p.lang === lang && p.listed);
-export const postLink = (post: Post, lang: Lang = post.lang) => link(lang, post.slug);
+// Mixed-language lists can include Japanese posts, which have no legacy mirrors.
+export const postLink = (post: Post, lang: Lang = post.lang) => link(post.lang === 'ja' ? 'ja' : lang, post.slug);
 export function alternateSlug(slug: string, lang: Lang) {
   const source = posts.find(post => post.slug === slug);
   if (source?.lang === lang) return source.slug;

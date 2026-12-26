@@ -89,21 +89,30 @@ test('Japanese is live in the site and studio, with matching complete dictionary
   }
 });
 
-test('Historical articles remain untranslated; Japanese language links fall back to the empty Japanese archive',()=>{
-  assert.equal(publicContent.posts.length,16);
-  assert.equal(publicContent.postsFor('ja').length,0);
+test('Language links open the Japanese translation when published and the archive otherwise',()=>{
+  const historical=Object.keys(JSON.parse(read('src/data/legacy-post-html.json')));
+  for(const slug of historical)assert.ok(publicContent.posts.some(post=>post.slug===slug),slug);
   for(const post of publicContent.posts) {
-    assert.equal(publicContent.alternateSlug(post.slug,'ja'),'archives');
     assert.equal(publicContent.alternateSlug(post.slug,post.lang),post.slug);
+    if(post.lang==='ja'){
+      assert.equal(publicContent.postLink(post,'en'),`/ja/${post.slug}/`);
+      assert.ok(fs.existsSync(`dist/ja/${post.slug}/index.html`));
+      continue;
+    }
+    const translation=post.translationKey && publicContent.posts.find(p=>p.lang==='ja' && p.translationKey===post.translationKey);
+    const target=translation?.slug || 'archives';
+    assert.equal(publicContent.alternateSlug(post.slug,'ja'),target);
     assert.equal(fs.existsSync(`dist/ja/${post.slug}/index.html`),false);
     const page=load(read(`dist/${post.slug}/index.html`));
-    assert.equal(page('.header-language a[lang=ja]').attr('href'),'/ja/archives/');
-    assert.equal(page('link[rel=alternate][hreflang=ja]').length,0,'Archive fallback is not an article hreflang');
+    assert.equal(page('.header-language a[lang=ja]').attr('href'),`/ja/${target}/`);
+    assert.equal(page('link[rel=alternate][hreflang=ja]').length,translation?1:0,'Archive fallback is not an article hreflang');
   }
+  const generated=paths(publicContent);
   for(const route of ['archives','pages','categories/news','categories/products','categories/work']){
     const page=load(read(`dist/ja/${route}/index.html`));
-    assert.equal(page('.archive-news-card').length,0);
-    assert.match(page('main').text(),/この言語の記事はまだありません/);
+    const expected=generated.archiveData({lang:'ja',slug:route}).posts;
+    assert.deepEqual(page('.archive-news-card').map((_,el)=>page(el).attr('href')).get(),Array.from(expected,post=>`/ja/${post.slug}/`));
+    if(!expected.length)assert.match(page('main').text(),/この言語の記事はまだありません/);
   }
 });
 
