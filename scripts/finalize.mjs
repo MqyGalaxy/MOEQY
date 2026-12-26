@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { versionIcons } from './icon-assets.mjs';
 const root = path.resolve('dist');
 for (const lang of ['en','ja']) {
 const generated = path.join(root, `${lang}/404.html/index.html`);
@@ -13,3 +14,4 @@ if (fs.existsSync(generated)) {
 }
 }
 fs.writeFileSync(path.join(root, '.nojekyll'), '');
+versionIcons(root);

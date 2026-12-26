@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import { parse } from 'yaml';
 import { Window } from 'happy-dom';
+import { versionedUrl } from './icon-assets.mjs';
 const code=ts.transpileModule(fs.readFileSync('src/scripts/site.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 function setup(file='dist/index.html', reducedMotion=false, hash=''){
   const window=new Window({url:'https://www.moeqy.com/'+hash,settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true,disableIframePageLoading:true}});
@@ -94,7 +95,7 @@ test('Interest collage keeps localized copy, artwork and focus together through 
       assert.ok(visible[0].querySelector('.interest-art img').src.includes(images[index]));
       assert.equal(visible[0].querySelector('img').src,tabs[index].querySelector('img').src);
       const stickers=[...visible[0].querySelectorAll('.interest-sticker use')].map(icon=>icon.getAttribute('href'));
-      assert.deepEqual(stickers,icons[index].map(icon=>`/img/icon/extensions.svg#icon-${icon}`));
+      assert.deepEqual(stickers,icons[index].map(icon=>`${versionedUrl('/img/icon/extensions.svg')}#icon-${icon}`));
       assert.equal(tabs[index].querySelector('.interest-avatar use').getAttribute('href'),stickers[0]);
       assert.equal(d.activeElement,tabs[index]);
       assert.equal(tabs.filter(t=>t.tabIndex===0).length,1);

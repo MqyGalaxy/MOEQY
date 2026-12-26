@@ -10,6 +10,7 @@ import {parse} from 'yaml';
 import {marked} from 'marked';
 import {load} from 'cheerio';
 import {createStore} from './studio-store.mjs';
+import {versionedUrl} from './icon-assets.mjs';
 
 const read=file=>fs.readFileSync(file,'utf8');
 const dictionaries=Object.fromEntries(['zh-CN','en','ja'].map(lang=>[lang,read(`src/data/${lang}.yml`)]));
@@ -44,7 +45,7 @@ test('Japanese fixed documents reuse the original grids, logos, contact icons an
   assert.equal(help('.block-tag:not(.block-tag-no-color)').length,3);
   assert.match(help('.block:has(.block-tag-no-color)').text(),/繁體中文/);
   for(const page of [about,help]){
-    assert.deepEqual(page('.contact-links svg use').map((_,el)=>page(el).attr('href')).get(),['github','youxiang','bilibili-fill','wangyiyunyinle'].map(id=>`/img/icon/library.svg#icon-${id}`));
+    assert.deepEqual(page('.contact-links svg use').map((_,el)=>page(el).attr('href')).get(),['github','youxiang','bilibili-fill','wangyiyunyinle'].map(id=>`${versionedUrl('/img/icon/library.svg')}#icon-${id}`));
     assert.equal(page('.contact-links a').length,4);
     assert.equal(page('.prose .iconfont').length,0);
   }

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { marked } from 'marked';
 import { load } from 'cheerio';
+import { versionedUrl } from './icon-assets.mjs';
 
 const data=JSON.parse(fs.readFileSync('src/data/works.json','utf8'));
 const link=(lang,route='')=>`${lang==='zh-CN'?'':`/${lang}`}/${route.replace(/^\/|\/$/g,'')}${route?'/':''}`;
@@ -81,7 +82,7 @@ test('All three languages expose complete directory and detail links without Jav
       assert.equal(detail('.work-detail-actions a').length,1);
       assert.equal(detail('.product-breadcrumb a').last().attr('href'),`/${prefix}works/`);
       assert.equal(detail('.product-jump').attr('href'),'#product-description');
-      assert.equal(detail('.product-jump use').attr('href'),'/img/icon/library.svg#icon-window-down');
+      assert.equal(detail('.product-jump use').attr('href'),versionedUrl('/img/icon/library.svg')+'#icon-window-down');
       assert.equal(detail('.article-meta time').length,0);
       assert.equal(detail('link[rel=canonical]').attr('href'),`https://www.moeqy.com${detailHref}`);
       assert.equal(detail('[data-work-panel]').length,0);

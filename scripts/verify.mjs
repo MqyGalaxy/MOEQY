@@ -5,6 +5,7 @@ import { load } from 'cheerio';
 import { parse } from 'yaml';
 import { createHash } from 'node:crypto';
 import { marked } from 'marked';
+import { versionedUrl } from './icon-assets.mjs';
 const root = path.resolve('dist');
 const walk = dir => fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
 const clean = s => s.replace(/\s+/g,'').replaceAll('↗','').trim();
@@ -24,6 +25,23 @@ const errors=[];
 const pages=walk(root).filter(f=>f.endsWith('.html')&&!f.includes(path.join('img','icon')));
 let linkCount=0;
 const iconFiles = new Map();
+const checkedStyles = new Set();
+const checkVersion = href => {
+  const file = href.split('?')[0];
+  assert.match(file, /^\/(?!\/)/, 'Icons must be served locally');
+  assert.equal(href, versionedUrl(file, root), 'Stale icon asset: ' + href);
+};
+function checkStyle(css, base) {
+  assert.doesNotMatch(css, /@import\s+(?:url\()?\s*["']?(?:https?:)?\/\//i, 'External CSS import: ' + base);
+  for (const [, value] of css.matchAll(/url\(\s*['"]?([^'")\s]+)/gi)) {
+    if (value.startsWith('data:')) continue;
+    const url = new URL(value, base);
+    if (!/\.(?:woff2?|ttf|eot|otf)$/i.test(url.pathname) && !url.pathname.startsWith('/img/icon/')) continue;
+    assert.equal(url.origin, 'https://www.moeqy.com', 'External font or icon: ' + value);
+    assert.ok(fs.existsSync(resolveUrl(url.pathname)), 'Missing font or icon: ' + value);
+    if (url.pathname.startsWith('/img/icon/')) checkVersion(url.pathname + url.search);
+  }
+}
 for(const file of pages){
   const $=load(fs.readFileSync(file,'utf8'));
   assert.equal($('main').length,1,`Main landmark: ${file}`);
@@ -36,6 +54,18 @@ for(const file of pages){
     const code=$(choice).attr('hreflang');
     assert.equal($(choice).attr('href'),$(`.header-language a[lang="${code}"]`).attr('href'),`Language destination: ${file}`);
   });
+  $('link[rel~="icon"]').each((_, el) => checkVersion($(el).attr('href')));
+  $('link[rel="stylesheet"]').each((_, el) => {
+    const href = $(el).attr('href');
+    if (checkedStyles.has(href)) return;
+    const url = new URL(href, 'https://www.moeqy.com');
+    assert.equal(url.origin, 'https://www.moeqy.com', 'External stylesheet: ' + href);
+    const css = fs.readFileSync(resolveUrl(href), 'utf8');
+    if (css.includes('/img/icon/')) checkVersion(href);
+    checkStyle(css, url);
+    checkedStyles.add(href);
+  });
+  $('style').each((_, el) => checkStyle($(el).text(), 'https://www.moeqy.com/'));
   // Every UI icon must have explicit geometry and a real local SVG target.
   // This catches new font placeholders and missing sprite symbols at build time.
   $('.ui-icon').each((_, el) => {
@@ -43,9 +73,17 @@ for(const file of pages){
     assert.equal(el.tagName, 'svg', `Use the shared SVG Icon component: ${file}`);
     assert.match(icon.attr('viewBox') || '', /^0 0 \d+ \d+$/, `Icon viewBox: ${file}`);
     assert.equal(icon.attr('aria-hidden'), 'true', `Decorative icon accessibility: ${file}`);
-    const [asset, id] = (icon.find('use').attr('href') || '').split('#');
+    assert.ok(icon.find('use[href]').length, `Missing SVG reference: ${file}`);
+  });
+  $('svg use[href]').each((_, el) => {
+    const href = $(el).attr('href');
+    if (href.startsWith('#')) return;
+    const [asset, id] = href.split('#');
     assert.ok(asset && id, `Icon source: ${file}`);
-    if (!iconFiles.has(asset)) iconFiles.set(asset, load(fs.readFileSync(resolveUrl(asset), 'utf8'), { xmlMode: true }));
+    if (!iconFiles.has(asset)) {
+      checkVersion(asset);
+      iconFiles.set(asset, load(fs.readFileSync(resolveUrl(asset), 'utf8'), { xmlMode: true }));
+    }
     assert.equal(iconFiles.get(asset)(`[id="${id}"]`).length, 1, `Missing icon ${asset}#${id}`);
   });
   const ids=$('[id]').map((_,e)=>$(e).attr('id')).get();
@@ -152,15 +190,16 @@ for(const prefix of ['', 'en/']){
   assert.equal(home('.pickup-summary').length,0);
   assert.equal(home('[data-introduction-open]').length,3);
   assert.equal(home('.pickup-note-board .pickup-note-works').attr('href'),'#works');
-  assert.equal(home('.pickup-note-letter .pickup-note-corner use').attr('href'),'/img/icon/extensions.svg#icon-plus-bold');
-  assert.equal(home('.pickup-note-project>.ui-icon use').attr('href'),'/img/icon/extensions.svg#icon-gamepad');
+  const extensions = versionedUrl('/img/icon/extensions.svg');
+  assert.equal(home('.pickup-note-letter .pickup-note-corner use').attr('href'),extensions+'#icon-plus-bold');
+  assert.equal(home('.pickup-note-project>.ui-icon use').attr('href'),extensions+'#icon-gamepad');
   assert.equal(home('.pickup-note-empty').attr('aria-hidden'),'true');
-  assert.equal(home('.pickup-expand .ui-icon use[href="/img/icon/library.svg#icon-window-down"]').length,1);
+  assert.equal(home('.pickup-expand .ui-icon use').attr('href'),versionedUrl('/img/icon/library.svg')+'#icon-window-down');
   home('[data-introduction-open]').each((_,trigger) => assert.equal(home(trigger).attr('href'),home('.pickup-actions .feature-button').attr('href')));
   assert.equal(home('#pickup .pickup-meta time').attr('datetime'),'2024-02-10');
   assert.equal(home('#pickup video source').attr('src'),'/img/MyBlog2024.webm');
   assert.equal(home('.pickup-scroll').attr('href'),'#introduction');
-  assert.equal(home('.pickup-scroll .ui-icon use').attr('href'),'/img/icon/extensions.svg#icon-scroll-down');
+  assert.equal(home('.pickup-scroll .ui-icon use').attr('href'),extensions+'#icon-scroll-down');
   assert.equal(home('.brand-white').attr('src'),'/images/moeqy-fff-logo.svg');
   assert.equal(home('.brand-white').attr('width'),home('.brand-color').attr('width'));
   assert.equal(home('.brand-white').attr('height'),home('.brand-color').attr('height'));
